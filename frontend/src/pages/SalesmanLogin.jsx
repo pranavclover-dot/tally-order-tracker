@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, Bell, CheckCircle, Loader, ShieldCheck } from 'lucide-react';
 import api from '../api/client';
-import { isEmbedded, enablePushInOwnWindow } from '../embedded';
+import { isEmbedded, enablePushInOwnWindow, iosNeedsHomeScreen } from '../embedded';
 import { isManager, checkManagerPassword } from '../managers';
 
 function urlBase64ToUint8Array(base64String) {
@@ -38,6 +38,13 @@ export default function SalesmanLogin() {
     setSelectedName(name);
     setAdminPass(''); setAdminError(false);
     setStep(isManager(name) ? 'password' : 'push'); // managers enter their password first
+  }
+
+  // log in without push (iPhone outside the Home Screen app, or notifications blocked)
+  function continueWithout() {
+    localStorage.setItem('salesmanName', selectedName);
+    localStorage.setItem('pushEnabled', 'off');
+    navigate('/');
   }
 
   async function handleEnablePush() {
@@ -134,8 +141,19 @@ export default function SalesmanLogin() {
         </p>
         <p className="text-gray-500 text-sm mb-6">
           Allow notifications so you get alerts for your orders — deadlines, overdue, and day-of reminders.
-          {isEmbedded && ' A new window will open: tap Allow there, then come back here.'}
+          {isEmbedded && !iosNeedsHomeScreen && ' A new window will open: tap Allow there, then come back here.'}
         </p>
+
+        {iosNeedsHomeScreen && (
+          <div className="mb-4 px-4 py-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-gray-700 text-left">
+            <p className="font-semibold mb-1">On iPhone, notifications only work from the Orders app on your Home Screen:</p>
+            <ol className="list-decimal pl-5 space-y-0.5">
+              <li>Open <span className="font-semibold select-all">tally-order-tracker.vercel.app</span> in Safari</li>
+              <li>Tap Share, then <span className="font-semibold">Add to Home Screen</span></li>
+              <li>Open <span className="font-semibold">Orders</span> from your Home Screen, log in and tap Allow Notifications</li>
+            </ol>
+          </div>
+        )}
 
         {pushError && (
           <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">
@@ -143,6 +161,14 @@ export default function SalesmanLogin() {
           </div>
         )}
 
+        {iosNeedsHomeScreen ? (
+        <button
+          onClick={continueWithout}
+          className="w-full flex items-center justify-center gap-2 py-3.5 bg-green-500 hover:bg-green-600 text-white font-semibold rounded-xl transition-colors"
+        >
+          Continue without notifications
+        </button>
+        ) : (<>
         <button
           onClick={handleEnablePush}
           disabled={pushLoading}
@@ -151,6 +177,13 @@ export default function SalesmanLogin() {
           {pushLoading ? <Loader className="w-5 h-5 animate-spin" /> : <Bell className="w-5 h-5" />}
           {pushLoading ? 'Setting up...' : 'Allow Notifications'}
         </button>
+        {pushError && (
+          <button onClick={continueWithout}
+            className="mt-3 w-full py-2.5 text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors">
+            Continue without notifications
+          </button>
+        )}
+        </>)}
 
         <button
           onClick={() => { setStep('pick'); setAdminPass(''); }}
