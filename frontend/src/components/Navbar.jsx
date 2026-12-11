@@ -44,7 +44,7 @@ export default function Navbar() {
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
 
   const handlePushToggle = async () => {
-    if (pushStatus === 'own-window') { enablePushInOwnWindow(salesmanName && salesmanName !== 'admin' ? salesmanName : ''); return; }
+    if (pushStatus === 'own-window') { enablePushInOwnWindow(salesmanName || ''); return; }
     if (pushStatus === 'unsupported' || pushStatus === 'denied') return;
     try {
       const reg = await navigator.serviceWorker.register('/sw.js');

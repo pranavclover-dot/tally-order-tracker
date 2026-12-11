@@ -3,6 +3,7 @@ import { RefreshCw, Search, AlertTriangle, Clock, Calendar, CheckCircle, Package
 import api from '../api/client';
 import DeadlineBadge from '../components/DeadlineBadge';
 import OrderCard from '../components/OrderCard';
+import { isManager } from '../managers';
 import OrderForm from '../components/OrderForm';
 
 const formatDate = (d) => {
@@ -29,8 +30,6 @@ function getRowClass(order) {
   return 'bg-white hover:bg-gray-50';
 }
 
-const MANAGERS = ['anoop', 'shani', 'ashish', 'admin'];
-function isManager(name) { return MANAGERS.includes((name || '').toLowerCase().trim()); }
 
 export default function Dashboard() {
   const myName = localStorage.getItem('salesmanName') || '';

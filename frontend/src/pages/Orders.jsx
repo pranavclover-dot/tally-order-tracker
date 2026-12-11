@@ -3,6 +3,7 @@ import { Search, Plus, Pencil, Trash2, RefreshCw, AlertTriangle } from 'lucide-r
 import api from '../api/client';
 import DeadlineBadge from '../components/DeadlineBadge';
 import OrderCard from '../components/OrderCard';
+import { isManager } from '../managers';
 import OrderForm from '../components/OrderForm';
 
 const DELETE_PASSWORD = 'clover123';
@@ -23,8 +24,6 @@ const STATUS_BADGE = {
   cancelled: 'bg-gray-100 text-gray-500 border border-gray-200',
 };
 
-const MANAGERS = ['anoop', 'shani', 'ashish', 'admin'];
-function isManager(name) { return MANAGERS.includes((name || '').toLowerCase().trim()); }
 
 export default function Orders() {
   const myName = localStorage.getItem('salesmanName') || '';

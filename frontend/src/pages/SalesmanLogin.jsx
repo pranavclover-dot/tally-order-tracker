@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { User, Bell, CheckCircle, Loader, ShieldCheck } from 'lucide-react';
 import api from '../api/client';
 import { isEmbedded, enablePushInOwnWindow } from '../embedded';
+import { isManager, checkManagerPassword } from '../managers';
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
@@ -11,12 +12,10 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
 }
 
-const ADMIN_PASSWORD = 'clover123';
-
 export default function SalesmanLogin() {
   const [salesmen, setSalesmen] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [step, setStep] = useState('pick'); // 'pick' | 'push' | 'admin'
+  const [step, setStep] = useState('pick'); // 'pick' | 'password' (managers) | 'push'
   const [selectedName, setSelectedName] = useState('');
   const [pushLoading, setPushLoading] = useState(false);
   const [pushError, setPushError] = useState('');
@@ -31,13 +30,14 @@ export default function SalesmanLogin() {
       // opened from the Clover app to turn on notifications: go straight to that step
       const params = new URLSearchParams(window.location.search);
       const name = params.get('name');
-      if (params.get('push') && name && data.some(s => s.name === name)) { setSelectedName(name); setStep('push'); }
+      if (params.get('push') && name && data.some(s => s.name === name)) { setSelectedName(name); setStep(isManager(name) ? 'password' : 'push'); }
     }).catch(() => setLoading(false));
   }, []);
 
   function handleSelect(name) {
     setSelectedName(name);
-    setStep('push');
+    setAdminPass(''); setAdminError(false);
+    setStep(isManager(name) ? 'password' : 'push'); // managers enter their password first
   }
 
   async function handleEnablePush() {
@@ -78,10 +78,8 @@ export default function SalesmanLogin() {
   }
 
   function handleAdminLogin() {
-    if (adminPass !== ADMIN_PASSWORD) { setAdminError(true); return; }
-    localStorage.setItem('salesmanName', 'admin');
-    localStorage.setItem('pushEnabled', '1');
-    navigate('/');
+    if (!checkManagerPassword(selectedName, adminPass)) { setAdminError(true); return; }
+    setStep('push');
   }
 
   if (loading) return (
@@ -90,7 +88,7 @@ export default function SalesmanLogin() {
     </div>
   );
 
-  if (step === 'admin') return (
+  if (step === 'password') return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
       <div className="max-w-sm w-full bg-white rounded-2xl shadow-lg p-8 text-center">
         <div className="flex justify-center mb-4">
@@ -98,8 +96,8 @@ export default function SalesmanLogin() {
             <ShieldCheck className="w-8 h-8 text-purple-600" />
           </div>
         </div>
-        <h2 className="text-xl font-bold text-gray-900 mb-1">Manager / Admin</h2>
-        <p className="text-sm text-gray-500 mb-6">Enter the admin password to view all orders</p>
+        <h2 className="text-xl font-bold text-gray-900 mb-1">Hi {selectedName}!</h2>
+        <p className="text-sm text-gray-500 mb-6">Enter your manager password to see all orders</p>
         <input
           type="password"
           placeholder="Enter password"
@@ -112,7 +110,7 @@ export default function SalesmanLogin() {
         {adminError && <p className="text-xs text-red-500 mb-3">Incorrect password</p>}
         <button onClick={handleAdminLogin}
           className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-xl transition-colors mb-3">
-          Login as Admin
+          Continue
         </button>
         <button onClick={() => { setStep('pick'); setAdminPass(''); setAdminError(false); }}
           className="w-full py-2 text-sm text-gray-400 hover:text-gray-600">
@@ -155,7 +153,7 @@ export default function SalesmanLogin() {
         </button>
 
         <button
-          onClick={() => setStep('pick')}
+          onClick={() => { setStep('pick'); setAdminPass(''); }}
           className="mt-3 w-full py-2.5 text-sm text-gray-400 hover:text-gray-600 transition-colors"
         >
           ← Back
@@ -195,17 +193,6 @@ export default function SalesmanLogin() {
             <p className="text-center text-gray-400 py-8">No salesmen found.</p>
           )}
 
-          <div className="pt-2 border-t border-gray-100">
-            <button
-              onClick={() => { setStep('admin'); setAdminPass(''); setAdminError(false); }}
-              className="w-full flex items-center gap-4 px-5 py-4 bg-white border border-gray-200 rounded-xl shadow-sm hover:border-purple-400 hover:shadow-md active:scale-95 transition-all text-left"
-            >
-              <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-5 h-5 text-purple-600" />
-              </div>
-              <span className="text-gray-600 font-medium text-lg">Manager / Admin</span>
-            </button>
-          </div>
         </div>
       </div>
     </div>

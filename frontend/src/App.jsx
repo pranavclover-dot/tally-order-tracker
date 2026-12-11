@@ -7,7 +7,9 @@ import Notifications from './pages/Notifications';
 import SalesmanLogin from './pages/SalesmanLogin';
 
 function RequireSetup({ children }) {
-  const name = localStorage.getItem('salesmanName');
+  let name = localStorage.getItem('salesmanName');
+  // the old shared "admin" login is gone: managers now log in with their own name
+  if (name === 'admin') { localStorage.removeItem('salesmanName'); localStorage.removeItem('pushEnabled'); name = null; }
   const push = localStorage.getItem('pushEnabled');
   if (!name || !push) return <Navigate to="/salesman-login" replace />;
   return children;
