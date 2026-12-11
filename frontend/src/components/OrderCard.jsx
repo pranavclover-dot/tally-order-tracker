@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { X, User, Building2, Calendar, IndianRupee, Hash, Scissors, Eye, Pencil, Check, X as XIcon } from 'lucide-react';
+import { X, User, Building2, Calendar, IndianRupee, Hash, Scissors, Eye, Pencil, Check, X as XIcon, FileText } from 'lucide-react';
 import DeadlineBadge from './DeadlineBadge';
 import SplitBillModal from './SplitBillModal';
 import CompleteOrderModal from './CompleteOrderModal';
+import BillModal from './BillModal';
 import api from '../api/client';
 
 const formatDate = (d) => { if (!d) return 'N/A'; const [y,m,day]=d.split('-'); return `${day}/${m}/${y}`; };
@@ -25,6 +26,7 @@ export default function OrderCard({ order, onClose, onStatusChange }) {
   const [passwordError, setPasswordError] = useState(false);
   const [showSplit, setShowSplit] = useState(false);
   const [showComplete, setShowComplete] = useState(false);
+  const [showBill, setShowBill] = useState(false);
 
   const [editingDeadline, setEditingDeadline] = useState(false);
   const [newDeadline, setNewDeadline] = useState(order?.delivery_deadline || '');
@@ -200,6 +202,14 @@ export default function OrderCard({ order, onClose, onStatusChange }) {
           </div>
         )}
 
+        {/* View Bill — always visible */}
+        <div className="px-5 pb-3">
+          <button onClick={() => setShowBill(true)}
+            className="w-full flex items-center justify-center gap-2 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 border border-gray-200 rounded-lg transition-colors">
+            <FileText className="w-4 h-4" /> View Bill
+          </button>
+        </div>
+
         {/* Action buttons */}
         {isActive && (
           <div className="px-5 pb-5 space-y-2">
@@ -260,6 +270,7 @@ export default function OrderCard({ order, onClose, onStatusChange }) {
         onClose={() => setShowComplete(false)}
       />
     )}
+    {showBill && <BillModal order={order} onClose={() => setShowBill(false)} />}
     </>
   );
 }
