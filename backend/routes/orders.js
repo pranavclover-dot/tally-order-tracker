@@ -74,6 +74,8 @@ router.post('/', async (req, res) => {
 
   if (!customer_name || !delivery_deadline)
     return res.status(400).json({ error: 'Customer name and delivery deadline are required' });
+  if (money(req.body.advance) == null || money(req.body.balance) == null)
+    return res.status(400).json({ error: 'Advance (BR) and Balance are required. Enter 0 if none.' });
 
   const tallyId = `MANUAL-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const now = new Date().toISOString();
@@ -147,6 +149,9 @@ router.put('/:id', async (req, res) => {
 
   if (!customer_name || !delivery_deadline)
     return res.status(400).json({ error: 'Customer name and delivery deadline are required' });
+  if (('advance' in req.body || 'balance' in req.body) &&
+      (money(req.body.advance) == null || money(req.body.balance) == null))
+    return res.status(400).json({ error: 'Advance (BR) and Balance are required. Enter 0 if none.' });
 
   await db.execute({
     sql: `UPDATE orders SET order_number=?, customer_name=?, salesman_name=?, salesman_email=?,

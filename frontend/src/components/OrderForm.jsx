@@ -200,6 +200,9 @@ export default function OrderForm({ order, onClose, onSaved }) {
   const handleSave = async () => {
     if (!form.customer_name.trim()) { setError('Customer name is required'); return; }
     if (!form.delivery_deadline) { setError('Delivery deadline is required'); return; }
+    // advance and balance are compulsory; 0 is fine (nothing paid yet / fully paid)
+    if (String(form.advance ?? '').trim() === '') { setTab('manual'); setError('Advance (BR) is required. Enter 0 if nothing has been paid.'); return; }
+    if (String(form.balance ?? '').trim() === '') { setTab('manual'); setError('Balance is required. Enter 0 if it is fully paid.'); return; }
     setSaving(true);
     setError('');
     try {
@@ -433,10 +436,10 @@ export default function OrderForm({ order, onClose, onSaved }) {
               </Field>
 
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Advance / BR (₹)">
+                <Field label="Advance / BR (₹) *">
                   <input type="number" placeholder="Paid" className={INPUT} {...f('advance')} />
                 </Field>
-                <Field label="Balance (₹)">
+                <Field label="Balance (₹) *">
                   <input type="number" placeholder="Left to pay" className={INPUT} {...f('balance')} />
                 </Field>
               </div>
