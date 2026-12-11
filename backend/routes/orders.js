@@ -14,6 +14,9 @@ const upload = multer({
   },
 });
 
+// advance / balance: a number, or null when left blank
+const money = v => (v === '' || v == null || !Number.isFinite(parseFloat(v)) ? null : parseFloat(v));
+
 function calcDaysLeft(deadlineStr) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -77,7 +80,7 @@ router.post('/', async (req, res) => {
 
   const ins = await db.execute({
     sql: `INSERT INTO orders (tally_id, order_number, customer_name, salesman_name, salesman_email,
-          order_date, delivery_deadline, amount, status, last_synced) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+          order_date, delivery_deadline, amount, status, last_synced, advance, balance) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     args: [
       tallyId,
       order_number || `ORD-${Date.now()}`,
@@ -89,6 +92,8 @@ router.post('/', async (req, res) => {
       parseFloat(amount) || 0,
       status || 'pending',
       now,
+      money(req.body.advance),
+      money(req.body.balance),
     ],
   });
 
@@ -149,6 +154,13 @@ router.put('/:id', async (req, res) => {
     args: [order_number, customer_name, salesman_name, salesman_email,
            order_date, delivery_deadline, parseFloat(amount) || 0, status, req.params.id],
   });
+
+  if ('advance' in req.body || 'balance' in req.body) {
+    await db.execute({
+      sql: 'UPDATE orders SET advance=?, balance=? WHERE id=?',
+      args: [money(req.body.advance), money(req.body.balance), req.params.id],
+    });
+  }
 
   const updated = (await db.execute({ sql: 'SELECT * FROM orders WHERE id = ?', args: [req.params.id] })).rows[0];
   if (!updated) return res.status(404).json({ error: 'Order not found' });

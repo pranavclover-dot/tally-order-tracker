@@ -180,6 +180,13 @@ export default function OrderCard({ order, onClose, onStatusChange }) {
             )}
           </div>
           <DetailRow icon={<IndianRupee className="w-4 h-4"/>} label="Amount"        value={formatINR(order.amount)} />
+          {order.advance != null && (
+            <DetailRow icon={<IndianRupee className="w-4 h-4"/>} label="Advance (BR)" value={formatINR(order.advance)} />
+          )}
+          {order.balance != null && (
+            <DetailRow icon={<IndianRupee className="w-4 h-4"/>} label="Balance"
+              value={<span className={order.balance > 0 ? 'text-red-600 font-semibold' : 'text-green-600 font-semibold'}>{order.balance > 0 ? formatINR(order.balance) : 'Fully paid'}</span>} />
+          )}
           <div className="flex items-center justify-between py-2">
             <span className="text-sm text-gray-500">Status</span>
             <span className={`px-3 py-1 rounded-full text-xs font-semibold capitalize ${STATUS_STYLES[order.status]||'bg-gray-100 text-gray-600'}`}>{order.status}</span>

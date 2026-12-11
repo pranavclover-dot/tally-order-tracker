@@ -12,7 +12,7 @@ const EMPTY = {
   order_number: '', customer_name: '', salesman_name: '', salesman_email: '',
   order_date: new Date().toISOString().split('T')[0],
   delivery_deadline: defaultDeadline(),
-  amount: '', status: 'pending',
+  amount: '', advance: '', balance: '', status: 'pending',
 };
 
 // Convert YYYY-MM-DD → input value (already correct format for <input type="date">)
@@ -37,6 +37,8 @@ export default function OrderForm({ order, onClose, onSaved }) {
     order_date: order.order_date || EMPTY.order_date,
     delivery_deadline: order.delivery_deadline || '',
     amount: order.amount?.toString() || '',
+    advance: order.advance != null ? order.advance.toString() : '',
+    balance: order.balance != null ? order.balance.toString() : '',
     status: order.status || 'pending',
   } : { ...EMPTY });
 
@@ -181,6 +183,8 @@ export default function OrderForm({ order, onClose, onSaved }) {
         order_date:         toInputDate(d.order_date)         || prev.order_date,
         delivery_deadline:  toInputDate(d.delivery_deadline)  || prev.delivery_deadline,
         amount:             d.amount != null ? String(d.amount) : prev.amount,
+        advance:            d.advance != null ? String(d.advance) : prev.advance,
+        balance:            d.balance != null ? String(d.balance) : prev.balance,
       }));
 
       if (Array.isArray(d.line_items) && d.line_items.length) setLineItems(d.line_items);
@@ -427,6 +431,15 @@ export default function OrderForm({ order, onClose, onSaved }) {
               <Field label="Amount (₹)">
                 <input type="number" placeholder="e.g. 125000" className={INPUT} {...f('amount')} />
               </Field>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Advance / BR (₹)">
+                  <input type="number" placeholder="Paid" className={INPUT} {...f('advance')} />
+                </Field>
+                <Field label="Balance (₹)">
+                  <input type="number" placeholder="Left to pay" className={INPUT} {...f('balance')} />
+                </Field>
+              </div>
             </div>
           )}
         </div>

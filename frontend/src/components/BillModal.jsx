@@ -95,6 +95,8 @@ export default function BillModal({ order, onClose }) {
             <div className="bg-gray-50 border border-gray-200 rounded-lg px-6 py-3 text-right">
               <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">Total Amount</div>
               <div className="text-2xl font-bold text-gray-900">{fmtINR(order.amount)}</div>
+              {order.advance != null && <div className="text-sm text-gray-600 mt-1">Advance (BR): {fmtINR(order.advance)}</div>}
+              {order.balance != null && <div className={`text-sm font-semibold ${order.balance > 0 ? 'text-red-600' : 'text-green-600'}`}>Balance: {order.balance > 0 ? fmtINR(order.balance) : 'Fully paid'}</div>}
             </div>
           </div>
 

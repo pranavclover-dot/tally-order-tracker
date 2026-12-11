@@ -13,6 +13,8 @@ Extract the following fields and return ONLY a valid JSON object. No explanation
   "order_date": "document date in YYYY-MM-DD",
   "delivery_deadline": "delivery date in YYYY-MM-DD (see rules below)",
   "amount": total order amount as a plain number,
+  "advance": amount written next to "BR" (advance already paid) as a plain number, null if not written,
+  "balance": amount written next to "Balance" / "Bal" (payment still due) as a plain number, null if not written,
   "line_items": [
     {
       "product_name": "item name",
@@ -32,6 +34,9 @@ DELIVERY DATE RULES (priority order):
 DATE FORMAT: Indian DD-MM-YYYY or DD/MM/YYYY (day first). e.g. "07-06-2026" → 2026-06-07.
 
 AMOUNT: Final total (bottom right, "Total" or "INR ... Only"). Plain number: 26387 not "₹26,387".
+
+ADVANCE AND BALANCE: Often handwritten on the order, e.g. "BR 5000" or "BR - 5,000" and "Balance 21387" or "Bal 21,387".
+"BR" is the advance the customer has paid; "Balance" is the payment still left. Plain numbers only. Use null if not written.
 
 LINE ITEMS: Extract all product rows. Empty array [] if no table exists.
 
@@ -106,6 +111,14 @@ async function extractOrderFromImage(files) {
   if (!match) throw new Error(`Could not parse order data from image. Model replied: ${raw.slice(0, 200)}`);
 
   const data = JSON.parse(match[0]);
+
+  // advance / balance: plain numbers; if only one is written, work out the other from the total
+  const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.]/g, '')); return Number.isFinite(n) ? n : null; };
+  data.advance = num(data.advance);
+  data.balance = num(data.balance);
+  const total = num(data.amount);
+  if (total != null && data.advance != null && data.balance == null) data.balance = Math.max(0, total - data.advance);
+  if (total != null && data.balance != null && data.advance == null) data.advance = Math.max(0, total - data.balance);
 
   if (!data.delivery_deadline && data.order_date) {
     data.delivery_deadline = addDays(data.order_date, 12);
