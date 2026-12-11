@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Bell, CheckCircle, Loader } from 'lucide-react';
+import { User, Bell, CheckCircle, Loader, ShieldCheck } from 'lucide-react';
 import api from '../api/client';
 
 function urlBase64ToUint8Array(base64String) {
@@ -10,13 +10,17 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
 }
 
+const ADMIN_PASSWORD = 'clover123';
+
 export default function SalesmanLogin() {
   const [salesmen, setSalesmen] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [step, setStep] = useState('pick'); // 'pick' | 'push'
+  const [step, setStep] = useState('pick'); // 'pick' | 'push' | 'admin'
   const [selectedName, setSelectedName] = useState('');
   const [pushLoading, setPushLoading] = useState(false);
   const [pushError, setPushError] = useState('');
+  const [adminPass, setAdminPass] = useState('');
+  const [adminError, setAdminError] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -60,9 +64,48 @@ export default function SalesmanLogin() {
     }
   }
 
+  function handleAdminLogin() {
+    if (adminPass !== ADMIN_PASSWORD) { setAdminError(true); return; }
+    localStorage.setItem('salesmanName', 'admin');
+    localStorage.setItem('pushEnabled', '1');
+    navigate('/');
+  }
+
   if (loading) return (
     <div className="flex items-center justify-center min-h-screen">
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+    </div>
+  );
+
+  if (step === 'admin') return (
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
+      <div className="max-w-sm w-full bg-white rounded-2xl shadow-lg p-8 text-center">
+        <div className="flex justify-center mb-4">
+          <div className="bg-purple-100 p-4 rounded-full">
+            <ShieldCheck className="w-8 h-8 text-purple-600" />
+          </div>
+        </div>
+        <h2 className="text-xl font-bold text-gray-900 mb-1">Manager / Admin</h2>
+        <p className="text-sm text-gray-500 mb-6">Enter the admin password to view all orders</p>
+        <input
+          type="password"
+          placeholder="Enter password"
+          value={adminPass}
+          onChange={e => { setAdminPass(e.target.value); setAdminError(false); }}
+          onKeyDown={e => e.key === 'Enter' && handleAdminLogin()}
+          className={`w-full border rounded-xl px-4 py-3 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-purple-400 ${adminError ? 'border-red-400' : 'border-gray-200'}`}
+          autoFocus
+        />
+        {adminError && <p className="text-xs text-red-500 mb-3">Incorrect password</p>}
+        <button onClick={handleAdminLogin}
+          className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-xl transition-colors mb-3">
+          Login as Admin
+        </button>
+        <button onClick={() => { setStep('pick'); setAdminPass(''); setAdminError(false); }}
+          className="w-full py-2 text-sm text-gray-400 hover:text-gray-600">
+          ← Back
+        </button>
+      </div>
     </div>
   );
 
@@ -137,6 +180,18 @@ export default function SalesmanLogin() {
           {salesmen.length === 0 && (
             <p className="text-center text-gray-400 py-8">No salesmen found.</p>
           )}
+
+          <div className="pt-2 border-t border-gray-100">
+            <button
+              onClick={() => { setStep('admin'); setAdminPass(''); setAdminError(false); }}
+              className="w-full flex items-center gap-4 px-5 py-4 bg-white border border-gray-200 rounded-xl shadow-sm hover:border-purple-400 hover:shadow-md active:scale-95 transition-all text-left"
+            >
+              <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5 text-purple-600" />
+              </div>
+              <span className="text-gray-600 font-medium text-lg">Manager / Admin</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

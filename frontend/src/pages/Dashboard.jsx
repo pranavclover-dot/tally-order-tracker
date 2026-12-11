@@ -29,7 +29,13 @@ function getRowClass(order) {
   return 'bg-white hover:bg-gray-50';
 }
 
+const MANAGERS = ['anoop', 'shani', 'ashish', 'admin'];
+function isManager(name) { return MANAGERS.includes((name || '').toLowerCase().trim()); }
+
 export default function Dashboard() {
+  const myName = localStorage.getItem('salesmanName') || '';
+  const amManager = isManager(myName);
+
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -41,14 +47,15 @@ export default function Dashboard() {
   const fetchOrders = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.get('/orders');
+      const params = amManager ? {} : { salesman: myName };
+      const res = await api.get('/orders', { params });
       setOrders(res.data);
     } catch (err) {
       console.error('Failed to fetch orders:', err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [amManager, myName]);
 
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
 

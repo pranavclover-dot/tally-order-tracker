@@ -23,11 +23,17 @@ const STATUS_BADGE = {
   cancelled: 'bg-gray-100 text-gray-500 border border-gray-200',
 };
 
+const MANAGERS = ['anoop', 'shani', 'ashish', 'admin'];
+function isManager(name) { return MANAGERS.includes((name || '').toLowerCase().trim()); }
+
 export default function Orders() {
+  const myName = localStorage.getItem('salesmanName') || '';
+  const amManager = isManager(myName);
+
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusTab, setStatusTab] = useState('all');
-  const [salesman, setSalesman] = useState('');
+  const [salesman, setSalesman] = useState(amManager ? '' : myName);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(null);   // OrderCard detail view
   const [editing, setEditing] = useState(null);      // OrderForm for edit (pass order)
