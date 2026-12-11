@@ -94,12 +94,33 @@ export default function OrderForm({ order, onClose, onSaved }) {
   const fileRef = useRef();
   const cameraRef = useRef();
 
-  const addImages = (newFiles) => {
+  const compressImage = (file) => new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const MAX = 1600;
+      let { width, height } = img;
+      if (width > MAX || height > MAX) {
+        if (width > height) { height = Math.round(height * MAX / width); width = MAX; }
+        else { width = Math.round(width * MAX / height); height = MAX; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      canvas.toBlob(blob => resolve(new File([blob], file.name, { type: 'image/jpeg' })), 'image/jpeg', 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); }; // fallback: use original
+    img.src = url;
+  });
+
+  const addImages = async (newFiles) => {
     const valid = Array.from(newFiles).filter(f => f.type.startsWith('image/'));
     if (!valid.length) return;
+    const compressed = await Promise.all(valid.map(compressImage));
     setImages(prev => {
-      const combined = [...prev, ...valid.map(f => ({ file: f, preview: URL.createObjectURL(f) }))];
-      return combined.slice(0, 3); // max 3 (Groq free tier TPM limit)
+      const combined = [...prev, ...compressed.map(f => ({ file: f, preview: URL.createObjectURL(f) }))];
+      return combined.slice(0, 3);
     });
     setExtracted(false);
     setExtractError('');
@@ -111,7 +132,7 @@ export default function OrderForm({ order, onClose, onSaved }) {
 
   const handleDrop = (e) => {
     e.preventDefault();
-    addImages(e.dataTransfer.files);
+    addImages(e.dataTransfer.files); // async, fire-and-forget is fine here
   };
 
   const handleExtract = async () => {
