@@ -1,4 +1,4 @@
-const CACHE = 'order-tracker-v1';
+const CACHE = 'order-tracker-v2';
 const PRECACHE = ['/', '/index.html'];
 
 // Install: cache shell
@@ -53,7 +53,23 @@ self.addEventListener('push', (event) => {
   );
 });
 
+// Tapping a notification:
+// - if a Sales Order window is already open (this site, or inside the Clover app), switch to it
+// - on Android/computers, open the Clover app on its Sales Order tab (Android opens the installed
+//   Clover app for this link; without it, the Clover site opens in the browser on that tab)
+// - on iPhone, notifications only come from the Orders Home Screen app, so open that app
+const CLOVER_SALES_ORDER = 'https://clover-app-one.vercel.app/#orders';
+const IS_IOS = /iPad|iPhone|iPod/.test(self.navigator.userAgent) ||
+  (/Macintosh/.test(self.navigator.userAgent) && self.navigator.maxTouchPoints > 1);
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(clients.openWindow('/'));
+  event.waitUntil((async () => {
+    const open = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const existing = open.find(c => 'focus' in c);
+    if (existing) {
+      try { return await existing.focus(); } catch (_) { /* fall through and open one */ }
+    }
+    return clients.openWindow(IS_IOS ? '/' : CLOVER_SALES_ORDER);
+  })());
 });
