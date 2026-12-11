@@ -4,6 +4,7 @@ import { Package, BellRing, BellOff, Menu, X, LogOut } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 import ReminderConfig from './ReminderConfig';
 import api from '../api/client';
+import { isEmbedded, enablePushInOwnWindow } from '../embedded';
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
@@ -28,6 +29,7 @@ export default function Navbar() {
   const [salesmanName, setSalesmanName] = useState(() => localStorage.getItem('salesmanName') || null);
 
   useEffect(() => {
+    if (isEmbedded) { setPushStatus('own-window'); return; }
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
       setPushStatus('unsupported');
       return;
@@ -42,6 +44,7 @@ export default function Navbar() {
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
 
   const handlePushToggle = async () => {
+    if (pushStatus === 'own-window') { enablePushInOwnWindow(salesmanName && salesmanName !== 'admin' ? salesmanName : ''); return; }
     if (pushStatus === 'unsupported' || pushStatus === 'denied') return;
     try {
       const reg = await navigator.serviceWorker.register('/sw.js');
@@ -121,7 +124,7 @@ export default function Navbar() {
               {pushStatus !== 'unsupported' && (
                 <button
                   onClick={handlePushToggle}
-                  title={pushStatus === 'subscribed' ? 'Push ON — tap to disable' : pushStatus === 'denied' ? 'Notifications blocked' : 'Enable push notifications'}
+                  title={pushStatus === 'own-window' ? 'Notifications: opens in a new window' : pushStatus === 'subscribed' ? 'Push ON — tap to disable' : pushStatus === 'denied' ? 'Notifications blocked' : 'Enable push notifications'}
                   className={`p-2 rounded-full transition-all ${
                     pushStatus === 'subscribed'
                       ? 'text-white bg-green-500 hover:bg-green-600 shadow-sm'

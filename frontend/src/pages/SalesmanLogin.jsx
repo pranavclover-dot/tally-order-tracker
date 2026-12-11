@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, Bell, CheckCircle, Loader, ShieldCheck } from 'lucide-react';
 import api from '../api/client';
+import { isEmbedded, enablePushInOwnWindow } from '../embedded';
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
@@ -27,6 +28,10 @@ export default function SalesmanLogin() {
     api.get('/salesmen').then(({ data }) => {
       setSalesmen(data);
       setLoading(false);
+      // opened from the Clover app to turn on notifications: go straight to that step
+      const params = new URLSearchParams(window.location.search);
+      const name = params.get('name');
+      if (params.get('push') && name && data.some(s => s.name === name)) { setSelectedName(name); setStep('push'); }
     }).catch(() => setLoading(false));
   }, []);
 
@@ -36,6 +41,14 @@ export default function SalesmanLogin() {
   }
 
   async function handleEnablePush() {
+    if (isEmbedded) {
+      // inside the Clover app the browser won't ask, so ask in a window of its own and carry on here
+      enablePushInOwnWindow(selectedName);
+      localStorage.setItem('salesmanName', selectedName);
+      localStorage.setItem('pushEnabled', 'own-window');
+      navigate('/');
+      return;
+    }
     setPushLoading(true);
     setPushError('');
     try {
@@ -123,6 +136,7 @@ export default function SalesmanLogin() {
         </p>
         <p className="text-gray-500 text-sm mb-6">
           Allow notifications so you get alerts for your orders — deadlines, overdue, and day-of reminders.
+          {isEmbedded && ' A new window will open: tap Allow there, then come back here.'}
         </p>
 
         {pushError && (
