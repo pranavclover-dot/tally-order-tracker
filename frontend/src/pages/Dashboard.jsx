@@ -84,9 +84,11 @@ export default function Dashboard() {
     fetchOrders();
   };
 
+  // Completed orders leave the main list; the Completed card shows them instead
+  const [showCompleted, setShowCompleted] = useState(false);
   const filtered = orders
     .filter((o) =>
-      o.status !== 'cancelled' && (
+      o.status !== 'cancelled' && (showCompleted ? o.status === 'completed' : o.status !== 'completed') && (
         o.customer_name.toLowerCase().includes(search.toLowerCase()) ||
         o.salesman_name.toLowerCase().includes(search.toLowerCase()) ||
         o.order_number.toLowerCase().includes(search.toLowerCase())
@@ -131,7 +133,7 @@ export default function Dashboard() {
           <StatCard icon={<AlertTriangle className="w-5 h-5" />} label="Overdue" value={stats.overdue} color="text-red-600" bg="bg-red-50" />
           <StatCard icon={<Clock className="w-5 h-5" />} label="Due Today" value={stats.today} color="text-orange-600" bg="bg-orange-50" />
           <StatCard icon={<Calendar className="w-5 h-5" />} label="Due This Week" value={stats.week} color="text-yellow-600" bg="bg-yellow-50" />
-          <StatCard icon={<CheckCircle className="w-5 h-5" />} label="Completed" value={stats.completed} color="text-green-600" bg="bg-green-50" />
+          <StatCard icon={<CheckCircle className="w-5 h-5" />} label={showCompleted ? 'Completed (showing) - tap to hide' : 'Completed - tap to view'} value={stats.completed} color="text-green-600" bg={showCompleted ? 'bg-green-100 ring-2 ring-green-400' : 'bg-green-50'} onClick={() => setShowCompleted(v => !v)} />
         </div>
 
         {/* Search + Sync */}
@@ -233,9 +235,9 @@ export default function Dashboard() {
   );
 }
 
-function StatCard({ icon, label, value, color, bg }) {
+function StatCard({ icon, label, value, color, bg, onClick }) {
   return (
-    <div className={`${bg} rounded-xl p-4 flex flex-col gap-2`}>
+    <div onClick={onClick} className={`${bg} rounded-xl p-4 flex flex-col gap-2${onClick ? ' cursor-pointer hover:brightness-95 select-none' : ''}`}>
       <div className={`${color}`}>{icon}</div>
       <div className="text-2xl font-bold text-gray-900">{value}</div>
       <div className="text-xs font-medium text-gray-500">{label}</div>

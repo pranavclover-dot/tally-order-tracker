@@ -108,8 +108,9 @@ export default function Orders() {
 
   const filtered = orders.filter(
     (o) =>
-      o.customer_name.toLowerCase().includes(search.toLowerCase()) ||
-      o.order_number.toLowerCase().includes(search.toLowerCase())
+      // "All" is the main list: completed orders live under the Completed tab
+      (statusTab !== 'all' || o.status !== 'completed') && (o.customer_name.toLowerCase().includes(search.toLowerCase()) ||
+      o.order_number.toLowerCase().includes(search.toLowerCase()))
   );
 
   return (
