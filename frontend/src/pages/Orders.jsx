@@ -59,6 +59,11 @@ export default function Orders() {
   }, [statusTab, salesman]);
 
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
+  // reload after orders are completed from photos (Complete Orders in the menu)
+  useEffect(() => {
+    window.addEventListener('orders-changed', fetchOrders);
+    return () => window.removeEventListener('orders-changed', fetchOrders);
+  }, [fetchOrders]);
 
   const handleStatusChange = async (id, status) => {
     await api.patch(`/orders/${id}/status`, { status });

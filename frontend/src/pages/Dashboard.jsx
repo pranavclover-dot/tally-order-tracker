@@ -57,6 +57,11 @@ export default function Dashboard() {
   }, [amManager, myName]);
 
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
+  // reload after orders are completed from photos (Complete Orders in the menu)
+  useEffect(() => {
+    window.addEventListener('orders-changed', fetchOrders);
+    return () => window.removeEventListener('orders-changed', fetchOrders);
+  }, [fetchOrders]);
 
   const handleSync = async () => {
     setSyncing(true);

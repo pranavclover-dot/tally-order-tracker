@@ -3,7 +3,8 @@ const multer = require('multer');
 const router = express.Router();
 const { db } = require('../db');
 const { syncOrdersFromTally } = require('../tally');
-const { extractOrderFromImage } = require('../gemini');
+const { extractOrderFromImage, readCompletionPhoto } = require('../gemini');
+const { matchOrder } = require('../matchOrders');
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -141,6 +142,67 @@ router.post('/extract', upload.any(), async (req, res) => {
     console.error('[Extract] error:', err.message);
     res.status(500).json({ error: err.message });
   }
+});
+
+// POST /orders/complete-from-photos — up to 6 photos (bill, challan, delivery photo). Each photo is
+// read for order numbers / customer names; the one matching open order (anyone's) is marked
+// completed with the photo kept as proof, and its salesman is notified.
+const uploadPhotos = (req, res, next) => upload.array('photos', 6)(req, res, err => {
+  if (!err) return next();
+  res.status(400).json({ error: err.code === 'LIMIT_UNEXPECTED_FILE' ? 'Up to 6 photos at a time' : err.message });
+});
+router.post('/complete-from-photos', uploadPhotos, async (req, res) => {
+  const files = req.files || [];
+  if (!files.length) return res.status(400).json({ error: 'Add at least one photo' });
+  const by = String(req.body.uploaded_by || '').slice(0, 40);
+
+  // read the photos, three at a time
+  const reads = new Array(files.length);
+  let next = 0;
+  await Promise.all([0, 1, 2].map(async () => {
+    while (next < files.length) {
+      const i = next++;
+      try { reads[i] = { found: await readCompletionPhoto({ buffer: files[i].buffer, mimeType: files[i].mimetype }) }; }
+      catch (err) { console.error('[CompletePhotos] read error:', err.message); reads[i] = { error: 'Could not read this photo' }; }
+    }
+  }));
+
+  const all = (await db.execute('SELECT id, order_number, customer_name, salesman_name, status, proof_images FROM orders')).rows.map(r => ({ ...r }));
+  const results = [];
+  const { sendPushToSalesman } = require('../mailer');
+
+  for (let i = 0; i < files.length; i++) {
+    const photo = { index: i, found: reads[i].found || [], matches: [] };
+    if (reads[i].error) { photo.error = reads[i].error; results.push(photo); continue; }
+    if (!photo.found.length) { photo.error = 'No order number or customer name found in this photo'; results.push(photo); continue; }
+
+    for (const read of photo.found) {
+      const open = all.filter(o => o.status === 'pending' || o.status === 'shipped');
+      const done = all.filter(o => o.status === 'completed');
+      const m = matchOrder(read, open, done);
+      const brief = o => ({ id: o.id, order_number: o.order_number, customer_name: o.customer_name, salesman_name: o.salesman_name });
+      if (m.result === 'match') {
+        const o = m.order;
+        const proofs = o.proof_images ? JSON.parse(o.proof_images) : [];
+        proofs.push(`data:${files[i].mimetype};base64,${files[i].buffer.toString('base64')}`);
+        await db.execute({ sql: 'UPDATE orders SET status = ?, proof_images = ? WHERE id = ?', args: ['completed', JSON.stringify(proofs), o.id] });
+        o.status = 'completed'; o.proof_images = JSON.stringify(proofs);
+        photo.matches.push({ read, result: 'completed', order: brief(o) });
+        if (o.salesman_name) {
+          sendPushToSalesman(o.salesman_name, 'Order completed',
+            `${o.order_number} – ${o.customer_name} was marked completed${by ? ' by ' + by : ''}.`).catch(() => {});
+        }
+      } else if (m.result === 'already_completed') {
+        photo.matches.push({ read, result: 'already_completed', order: brief(m.order) });
+      } else if (m.result === 'ambiguous') {
+        photo.matches.push({ read, result: 'ambiguous', orders: m.orders.slice(0, 5).map(brief) });
+      } else {
+        photo.matches.push({ read, result: 'no_match' });
+      }
+    }
+    results.push(photo);
+  }
+  res.json({ results, completed: results.reduce((n, p) => n + p.matches.filter(m => m.result === 'completed').length, 0) });
 });
 
 router.put('/:id', async (req, res) => {

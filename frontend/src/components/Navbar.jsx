@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Package, BellRing, BellOff, Menu, X, LogOut } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 import ReminderConfig from './ReminderConfig';
+import BulkCompleteModal from './BulkCompleteModal';
 import api from '../api/client';
 import { isEmbedded, enablePushInOwnWindow, iosNeedsHomeScreen, IOS_STEPS } from '../embedded';
 
@@ -24,6 +25,7 @@ export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const [showConfig, setShowConfig] = useState(false);
+  const [showComplete, setShowComplete] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pushStatus, setPushStatus] = useState('unknown');
   const [salesmanName, setSalesmanName] = useState(() => localStorage.getItem('salesmanName') || null);
@@ -119,6 +121,10 @@ export default function Navbar() {
                   </button>
                 </div>
               )}
+              <button onClick={() => setShowComplete(true)}
+                className="hidden sm:block px-3 py-1.5 text-sm font-medium text-green-700 bg-green-50 hover:bg-green-100 rounded-md transition-colors">
+                ✅ Complete Orders
+              </button>
               <button onClick={() => setShowConfig(true)}
                 className="hidden sm:block px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors">
                 ⚙ Settings
@@ -167,6 +173,12 @@ export default function Navbar() {
                 );
               })}
               <button
+                onClick={() => { setShowComplete(true); setMenuOpen(false); }}
+                className="w-full text-left px-4 py-3 rounded-lg text-sm font-semibold text-green-700 bg-green-50 hover:bg-green-100 transition-colors"
+              >
+                ✅ Complete Orders
+              </button>
+              <button
                 onClick={() => { setShowConfig(true); setMenuOpen(false); }}
                 className="w-full text-left px-4 py-3 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
               >
@@ -192,6 +204,7 @@ export default function Navbar() {
       </nav>
 
       {showConfig && <ReminderConfig onClose={() => setShowConfig(false)} />}
+      {showComplete && <BulkCompleteModal onClose={() => setShowComplete(false)} />}
     </>
   );
 }

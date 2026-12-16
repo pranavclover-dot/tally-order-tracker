@@ -130,4 +130,36 @@ async function extractOrderFromImage(files) {
   return data;
 }
 
-module.exports = { extractOrderFromImage };
+// ---- Completing orders from photos ----
+const COMPLETE_PROMPT = `This photo is proof that a sales order from an Indian business has been delivered or completed.
+It may be a delivery challan, tax invoice, sales order copy, signed receipt, or a photo of goods with a slip or bill.
+
+Find every sales order shown and return ONLY a valid JSON object, no explanation, no markdown:
+{
+  "orders": [
+    { "order_number": "voucher / order / SO / invoice / bill number as written (string, null if not visible)",
+      "customer_name": "party / consignee / customer / buyer name (string, null if not visible)" }
+  ]
+}
+List each different order once. If nothing readable is shown, return {"orders": []}.`;
+
+async function readCompletionPhoto(file) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error('GEMINI_API_KEY not set in environment');
+  const model = new GoogleGenerativeAI(key).getGenerativeModel({ model: 'gemini-3.5-flash-lite' }, { timeout: 30000 });
+  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Reading the photo timed out')), 30000));
+  const result = await Promise.race([
+    model.generateContent([COMPLETE_PROMPT, { inlineData: { data: file.buffer.toString('base64'), mimeType: file.mimeType || 'image/jpeg' } }]),
+    timeout,
+  ]);
+  const raw = result.response.text().trim();
+  const match = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').match(/\{[\s\S]*\}/);
+  if (!match) return [];
+  const data = JSON.parse(match[0]);
+  return (Array.isArray(data.orders) ? data.orders : [])
+    .map(o => ({ order_number: o.order_number ? String(o.order_number).trim() : null,
+                 customer_name: o.customer_name ? String(o.customer_name).trim() : null }))
+    .filter(o => o.order_number || o.customer_name);
+}
+
+module.exports = { extractOrderFromImage, readCompletionPhoto };
