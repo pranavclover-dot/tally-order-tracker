@@ -57,6 +57,10 @@ async function initDB() {
     proof_image TEXT,
     dispatched_at TEXT
   )`);
+  // Older databases created order_items before these columns existed
+  for (const col of ['status TEXT DEFAULT \'pending\'', 'proof_image TEXT', 'dispatched_at TEXT']) {
+    try { await db.execute(`ALTER TABLE order_items ADD COLUMN ${col}`); } catch (_) {}
+  }
 
   // Add proof_images column to orders if missing (migration)
   try {

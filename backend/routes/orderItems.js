@@ -1,6 +1,13 @@
 const express = require('express');
 const multer = require('multer');
 const router = express.Router({ mergeParams: true });
+
+// Pass database errors to Express instead of crashing the server
+const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+for (const m of ['get', 'post', 'put', 'patch', 'delete']) {
+  const orig = router[m].bind(router);
+  router[m] = (path, ...handlers) => orig(path, ...handlers.map(h => (h.length === 4 ? h : wrap(h))));
+}
 const { db } = require('../db');
 
 const upload = multer({
