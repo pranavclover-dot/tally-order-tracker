@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Search, Plus, Pencil, Trash2, RefreshCw, AlertTriangle } from 'lucide-react';
 import api from '../api/client';
 import DeadlineBadge from '../components/DeadlineBadge';
+import StatusBadge from '../components/StatusBadge';
 import OrderCard from '../components/OrderCard';
 import { isManager } from '../managers';
 import OrderForm from '../components/OrderForm';
@@ -214,9 +215,7 @@ export default function Orders() {
                       <td className="px-4 py-3"><DeadlineBadge daysLeft={order.daysLeft} status={order.status} /></td>
                       <td className="px-4 py-3 text-right font-medium text-gray-800">{formatINR(order.amount)}</td>
                       <td className="px-4 py-3">
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${STATUS_BADGE[order.status] || ''}`}>
-                          {order.status}
-                        </span>
+                        <StatusBadge order={order} styles={STATUS_BADGE} />
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1">

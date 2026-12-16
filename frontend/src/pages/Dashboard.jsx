@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { RefreshCw, Search, AlertTriangle, Clock, Calendar, CheckCircle, Package, Plus } from 'lucide-react';
 import api from '../api/client';
 import DeadlineBadge from '../components/DeadlineBadge';
+import StatusBadge from '../components/StatusBadge';
 import OrderCard from '../components/OrderCard';
 import { isManager } from '../managers';
 import OrderForm from '../components/OrderForm';
@@ -204,9 +205,7 @@ export default function Dashboard() {
                       </td>
                       <td className="px-4 py-3 text-right font-medium text-gray-800">{formatINR(order.amount)}</td>
                       <td className="px-4 py-3">
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${STATUS_STYLES[order.status] || ''}`}>
-                          {order.status}
-                        </span>
+                        <StatusBadge order={order} styles={STATUS_STYLES} />
                       </td>
                     </tr>
                   ))

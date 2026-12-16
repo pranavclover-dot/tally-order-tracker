@@ -49,7 +49,11 @@ router.get('/salesman-emails', async (req, res) => {
 
 router.get('/', async (req, res) => {
   const { status, salesman, urgency } = req.query;
-  let sql = 'SELECT o.*, (SELECT COUNT(*) FROM order_remarks r WHERE r.order_id = o.id) AS remark_count FROM orders o WHERE 1=1';
+  let sql = `SELECT o.*,
+    (SELECT COUNT(*) FROM order_remarks r WHERE r.order_id = o.id) AS remark_count,
+    (SELECT COUNT(*) FROM order_items i WHERE i.order_id = o.id) AS item_count,
+    (SELECT COUNT(*) FROM order_items i WHERE i.order_id = o.id AND i.status = 'dispatched') AS item_dispatched
+    FROM orders o WHERE 1=1`;
   const args = [];
 
   if (status && status !== 'all') { sql += ' AND status = ?'; args.push(status); }
