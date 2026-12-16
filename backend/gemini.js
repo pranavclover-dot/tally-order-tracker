@@ -137,29 +137,38 @@ It may be a delivery challan, tax invoice, sales order copy, signed receipt, or 
 Find every sales order shown and return ONLY a valid JSON object, no explanation, no markdown:
 {
   "orders": [
-    { "order_number": "voucher / order / SO / invoice / bill number as written (string, null if not visible)",
+    { "order_number": "the SALES ORDER number (Sales Order No / SO No / Order No / Voucher No) as written, null if not visible",
+      "other_numbers": ["any other reference numbers on it: challan no, invoice no, bill no, LR no"],
       "customer_name": "party / consignee / customer / buyer name (string, null if not visible)" }
   ]
 }
+If there is no sales order number, put the invoice or bill number in order_number.
 List each different order once. If nothing readable is shown, return {"orders": []}.`;
 
 async function readCompletionPhoto(file) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error('GEMINI_API_KEY not set in environment');
   const model = new GoogleGenerativeAI(key).getGenerativeModel({ model: 'gemini-3.5-flash-lite' }, { timeout: 30000 });
-  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Reading the photo timed out')), 30000));
-  const result = await Promise.race([
+  const ask = () => Promise.race([
     model.generateContent([COMPLETE_PROMPT, { inlineData: { data: file.buffer.toString('base64'), mimeType: file.mimeType || 'image/jpeg' } }]),
-    timeout,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Reading the photo timed out')), 30000)),
   ]);
+  let result;
+  try { result = await ask(); }
+  catch (err) { // one retry: the AI service sometimes fails once when busy
+    console.error('[CompletePhotos] retrying after:', err.message);
+    await new Promise(r => setTimeout(r, 1500));
+    result = await ask();
+  }
   const raw = result.response.text().trim();
   const match = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').match(/\{[\s\S]*\}/);
   if (!match) return [];
   const data = JSON.parse(match[0]);
   return (Array.isArray(data.orders) ? data.orders : [])
     .map(o => ({ order_number: o.order_number ? String(o.order_number).trim() : null,
+                 other_numbers: (Array.isArray(o.other_numbers) ? o.other_numbers : []).map(n => String(n || '').trim()).filter(Boolean).slice(0, 5),
                  customer_name: o.customer_name ? String(o.customer_name).trim() : null }))
-    .filter(o => o.order_number || o.customer_name);
+    .filter(o => o.order_number || o.other_numbers.length || o.customer_name);
 }
 
 module.exports = { extractOrderFromImage, readCompletionPhoto };
