@@ -1,10 +1,62 @@
-import { useState } from 'react';
-import { X, User, Building2, Calendar, IndianRupee, Hash, Scissors, Eye, Pencil, Check, X as XIcon, FileText } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { X, User, Building2, Calendar, IndianRupee, Hash, Scissors, Eye, Pencil, Check, X as XIcon, FileText, Phone, MessageSquare } from 'lucide-react';
 import DeadlineBadge from './DeadlineBadge';
 import SplitBillModal from './SplitBillModal';
 import CompleteOrderModal from './CompleteOrderModal';
 import BillModal from './BillModal';
 import api from '../api/client';
+
+const telHref = p => 'tel:' + String(p || '').replace(/[^\d+]/g, '');
+const remarkTime = iso => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+// Remarks: anyone can add one; once added it can't be edited or deleted.
+function Remarks({ orderId, onCount }) {
+  const [list, setList] = useState(null);
+  const [text, setText] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api.get(`/orders/${orderId}/remarks`).then(r => { setList(r.data); onCount?.(r.data.length); }).catch(() => setList([]));
+  }, [orderId]);
+  const add = async () => {
+    if (!text.trim()) return;
+    setSaving(true); setError('');
+    try {
+      const { data } = await api.post(`/orders/${orderId}/remarks`, { text, author: localStorage.getItem('salesmanName') || '' });
+      const next = [...(list || []), data];
+      setList(next); onCount?.(next.length); setText('');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Could not save the remark');
+    } finally { setSaving(false); }
+  };
+  return (
+    <div className="px-5 py-4 border-b bg-amber-50/40">
+      {list === null ? <p className="text-sm text-gray-400">Loading remarks…</p> : (
+        list.length === 0 ? <p className="text-sm text-gray-400 mb-3">No remarks yet.</p> : (
+          <ul className="space-y-2 mb-3 max-h-56 overflow-y-auto">
+            {list.map(r => (
+              <li key={r.id} className="bg-white border border-amber-100 rounded-lg px-3 py-2">
+                <p className="text-sm text-gray-800 whitespace-pre-wrap break-words">{r.text}</p>
+                <p className="text-xs text-gray-400 mt-1">{r.author || 'Someone'} · {remarkTime(r.created_at)}</p>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+      <textarea value={text} onChange={e => setText(e.target.value)} rows={2} maxLength={1000}
+        placeholder="Add a remark…"
+        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300" />
+      {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
+      <div className="flex items-center justify-between mt-2 gap-2">
+        <p className="text-xs text-gray-400">Remarks can't be changed once added.</p>
+        <button onClick={add} disabled={!text.trim() || saving}
+          className="px-4 py-1.5 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-200 text-white text-sm font-semibold rounded-lg shrink-0">
+          {saving ? 'Adding…' : 'Add remark'}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 const formatDate = (d) => { if (!d) return 'N/A'; const [y,m,day]=d.split('-'); return `${day}/${m}/${y}`; };
 const formatINR = (n) => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n);
@@ -27,6 +79,8 @@ export default function OrderCard({ order, onClose, onStatusChange }) {
   const [showSplit, setShowSplit] = useState(false);
   const [showComplete, setShowComplete] = useState(false);
   const [showBill, setShowBill] = useState(false);
+  const [showRemarks, setShowRemarks] = useState(false);
+  const [remarkCount, setRemarkCount] = useState(order.remark_count || 0);
 
   const [editingDeadline, setEditingDeadline] = useState(false);
   const [newDeadline, setNewDeadline] = useState(order?.delivery_deadline || '');
@@ -94,7 +148,7 @@ export default function OrderCard({ order, onClose, onStatusChange }) {
   return (
     <>
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white rounded-xl w-full max-w-lg shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div className="bg-white rounded-xl w-full max-w-lg shadow-2xl max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
 
         {/* Header */}
         <div className="flex items-start justify-between p-5 border-b">
@@ -105,15 +159,30 @@ export default function OrderCard({ order, onClose, onStatusChange }) {
               <DeadlineBadge daysLeft={order.daysLeft} status={order.status} />
             </div>
             <p className="text-sm text-gray-500">{order.customer_name}</p>
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              {order.customer_phone && (
+                <a href={telHref(order.customer_phone)}
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-50 text-green-700 text-xs font-semibold hover:bg-green-100">
+                  <Phone className="w-3.5 h-3.5" /> {order.customer_phone}
+                </a>
+              )}
+              <button onClick={() => setShowRemarks(v => !v)}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${showRemarks ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'}`}>
+                <MessageSquare className="w-3.5 h-3.5" /> Remarks{remarkCount ? ` (${remarkCount})` : ''}
+              </button>
+            </div>
           </div>
           <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded-full"><X className="w-5 h-5 text-gray-400"/></button>
         </div>
+
+        {showRemarks && <Remarks orderId={order.id} onCount={setRemarkCount} />}
 
         {/* Details */}
         <div className="p-5 space-y-3">
           <DetailRow icon={<Building2 className="w-4 h-4"/>} label="Customer"        value={order.customer_name} />
           <DetailRow icon={<User className="w-4 h-4"/>}      label="Salesman"        value={order.salesman_name || '—'} />
-          <DetailRow icon={null}                             label="Salesman Email"   value={order.salesman_email || '—'} />
+          <DetailRow icon={<Phone className="w-4 h-4"/>}     label="Customer Phone"
+            value={order.customer_phone ? <a href={telHref(order.customer_phone)} className="text-green-700 font-semibold underline">{order.customer_phone}</a> : '—'} />
           <DetailRow icon={<Calendar className="w-4 h-4"/>}  label="Order Date"      value={formatDate(order.order_date)} />
           {/* Delivery Deadline — inline editable with password */}
           <div className={`py-2 border-b border-gray-50 ${confirmDeadline ? '' : 'flex items-center justify-between'}`}>

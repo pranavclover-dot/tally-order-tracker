@@ -9,7 +9,7 @@ function defaultDeadline() {
 }
 
 const EMPTY = {
-  order_number: '', customer_name: '', salesman_name: '', salesman_email: '',
+  order_number: '', customer_name: '', customer_phone: '', salesman_name: '', salesman_email: '',
   order_date: new Date().toISOString().split('T')[0],
   delivery_deadline: defaultDeadline(),
   amount: '', advance: '', balance: '', status: 'pending',
@@ -32,6 +32,7 @@ export default function OrderForm({ order, onClose, onSaved }) {
   const [form, setForm] = useState(order ? {
     order_number: order.order_number || '',
     customer_name: order.customer_name || '',
+    customer_phone: order.customer_phone || '',
     salesman_name: order.salesman_name || '',
     salesman_email: order.salesman_email || '',
     order_date: order.order_date || EMPTY.order_date,
@@ -178,6 +179,7 @@ export default function OrderForm({ order, onClose, onSaved }) {
         ...prev,
         order_number:       d.order_number       || prev.order_number,
         customer_name:      d.customer_name      || prev.customer_name,
+        customer_phone:     d.customer_phone     || prev.customer_phone,
         salesman_name:      extractedName        || prev.salesman_name,
         salesman_email:     foundEmail           || prev.salesman_email,
         order_date:         toInputDate(d.order_date)         || prev.order_date,
@@ -417,8 +419,8 @@ export default function OrderForm({ order, onClose, onSaved }) {
                     {salesmen.map(s => <option key={s.id} value={s.name} />)}
                   </datalist>
                 </Field>
-                <Field label="Salesman Email">
-                  <input type="email" placeholder="raj@company.com" className={INPUT} {...f('salesman_email')} />
+                <Field label="Customer Phone">
+                  <input type="tel" inputMode="tel" placeholder="e.g. 98765 43210" className={INPUT} {...f('customer_phone')} />
                 </Field>
               </div>
 

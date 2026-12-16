@@ -9,6 +9,7 @@ Extract the following fields and return ONLY a valid JSON object. No explanation
 {
   "order_number": "voucher/order/SO number (string)",
   "customer_name": "consignee / ship-to / buyer / party name (string)",
+  "customer_phone": "customer's mobile / phone number, digits only (string, null if not on the document)",
   "salesman_name": "salesman name from 'Salesman:' label (string, null if not found)",
   "order_date": "document date in YYYY-MM-DD",
   "delivery_deadline": "delivery date in YYYY-MM-DD (see rules below)",

@@ -15,6 +15,9 @@ const upload = multer({
   },
 });
 
+// customer phone: keep digits and a leading +, or null when blank
+const phone = v => { const p = String(v ?? '').trim().replace(/[^\d+]/g, ''); return p ? p.slice(0, 15) : null; };
+
 // advance / balance: a number, or null when left blank
 const money = v => (v === '' || v == null || !Number.isFinite(parseFloat(v)) ? null : parseFloat(v));
 
@@ -46,7 +49,7 @@ router.get('/salesman-emails', async (req, res) => {
 
 router.get('/', async (req, res) => {
   const { status, salesman, urgency } = req.query;
-  let sql = 'SELECT * FROM orders WHERE 1=1';
+  let sql = 'SELECT o.*, (SELECT COUNT(*) FROM order_remarks r WHERE r.order_id = o.id) AS remark_count FROM orders o WHERE 1=1';
   const args = [];
 
   if (status && status !== 'all') { sql += ' AND status = ?'; args.push(status); }
@@ -83,7 +86,7 @@ router.post('/', async (req, res) => {
 
   const ins = await db.execute({
     sql: `INSERT INTO orders (tally_id, order_number, customer_name, salesman_name, salesman_email,
-          order_date, delivery_deadline, amount, status, last_synced, advance, balance) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+          order_date, delivery_deadline, amount, status, last_synced, advance, balance, customer_phone) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     args: [
       tallyId,
       order_number || `ORD-${Date.now()}`,
@@ -97,6 +100,7 @@ router.post('/', async (req, res) => {
       now,
       money(req.body.advance),
       money(req.body.balance),
+      phone(req.body.customer_phone),
     ],
   });
 
@@ -205,6 +209,23 @@ router.post('/complete-from-photos', uploadPhotos, async (req, res) => {
   res.json({ results, completed: results.reduce((n, p) => n + p.matches.filter(m => m.result === 'completed').length, 0) });
 });
 
+// Remarks: anyone can read and add; there is no way to edit or delete one
+router.get('/:id/remarks', async (req, res) => {
+  const rows = (await db.execute({ sql: 'SELECT id, text, author, created_at FROM order_remarks WHERE order_id = ? ORDER BY id', args: [req.params.id] })).rows;
+  res.json(rows.map(r => ({ ...r })));
+});
+
+router.post('/:id/remarks', async (req, res) => {
+  const text = String(req.body.text || '').trim().slice(0, 1000);
+  if (!text) return res.status(400).json({ error: 'Write a remark first' });
+  const exists = (await db.execute({ sql: 'SELECT id FROM orders WHERE id = ?', args: [req.params.id] })).rows[0];
+  if (!exists) return res.status(404).json({ error: 'Order not found' });
+  const author = String(req.body.author || '').trim().slice(0, 40) || null;
+  const created_at = new Date().toISOString();
+  const ins = await db.execute({ sql: 'INSERT INTO order_remarks (order_id, text, author, created_at) VALUES (?,?,?,?)', args: [req.params.id, text, author, created_at] });
+  res.status(201).json({ id: Number(ins.lastInsertRowid), text, author, created_at });
+});
+
 router.put('/:id', async (req, res) => {
   const { order_number, customer_name, salesman_name, salesman_email,
           order_date, delivery_deadline, amount, status } = req.body;
@@ -221,6 +242,10 @@ router.put('/:id', async (req, res) => {
     args: [order_number, customer_name, salesman_name, salesman_email,
            order_date, delivery_deadline, parseFloat(amount) || 0, status, req.params.id],
   });
+
+  if ('customer_phone' in req.body) {
+    await db.execute({ sql: 'UPDATE orders SET customer_phone=? WHERE id=?', args: [phone(req.body.customer_phone), req.params.id] });
+  }
 
   if ('advance' in req.body || 'balance' in req.body) {
     await db.execute({
@@ -286,11 +311,13 @@ router.get('/:id/proof/:index', async (req, res) => {
 
 router.delete('/all', async (req, res) => {
   await db.execute('DELETE FROM order_items');
+  await db.execute('DELETE FROM order_remarks');
   await db.execute('DELETE FROM orders');
   res.json({ success: true });
 });
 
 router.delete('/:id', async (req, res) => {
+  await db.execute({ sql: 'DELETE FROM order_remarks WHERE order_id = ?', args: [req.params.id] });
   const result = await db.execute({ sql: 'DELETE FROM orders WHERE id = ?', args: [req.params.id] });
   if (result.rowsAffected === 0) return res.status(404).json({ error: 'Order not found' });
   res.json({ success: true });

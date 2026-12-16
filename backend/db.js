@@ -67,6 +67,18 @@ async function initDB() {
   try { await db.execute('ALTER TABLE orders ADD COLUMN advance REAL'); } catch (_) {}
   try { await db.execute('ALTER TABLE orders ADD COLUMN balance REAL'); } catch (_) {}
 
+  // Customer phone number (tap to call on the order card)
+  try { await db.execute('ALTER TABLE orders ADD COLUMN customer_phone TEXT'); } catch (_) {}
+
+  // Remarks on an order: add-only (no edit, no delete)
+  await db.execute(`CREATE TABLE IF NOT EXISTS order_remarks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    author TEXT,
+    created_at TEXT NOT NULL
+  )`);
+
   // Push subscriptions table
   await db.execute(`CREATE TABLE IF NOT EXISTS push_subscriptions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
