@@ -215,7 +215,7 @@ export default function Orders() {
                       <td className="px-4 py-3"><DeadlineBadge daysLeft={order.daysLeft} status={order.status} /></td>
                       <td className="px-4 py-3 text-right font-medium text-gray-800">{formatINR(order.amount)}</td>
                       <td className="px-4 py-3">
-                        <StatusBadge order={order} styles={STATUS_BADGE} />
+                        <StatusBadge order={order} styles={STATUS_BADGE} onChange={(id, data) => setOrders(os => os.map(o => (o.id === id ? { ...o, ...data } : o)))} />
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1">

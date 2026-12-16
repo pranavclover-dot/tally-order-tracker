@@ -71,6 +71,11 @@ async function initDB() {
   try { await db.execute('ALTER TABLE orders ADD COLUMN advance REAL'); } catch (_) {}
   try { await db.execute('ALTER TABLE orders ADD COLUMN balance REAL'); } catch (_) {}
 
+  // "Ready" flag set by the dispatch team (Anuradha, Anoop, Aarti)
+  for (const col of ['ready INTEGER DEFAULT 0', 'ready_by TEXT', 'ready_at TEXT']) {
+    try { await db.execute(`ALTER TABLE orders ADD COLUMN ${col}`); } catch (_) {}
+  }
+
   // Customer phone number (tap to call on the order card)
   try { await db.execute('ALTER TABLE orders ADD COLUMN customer_phone TEXT'); } catch (_) {}
 
@@ -94,7 +99,7 @@ async function initDB() {
   try { await db.execute('ALTER TABLE push_subscriptions ADD COLUMN salesman_name TEXT'); } catch (_) {}
 
   // Seed default salesmen (name-only, no email required)
-  const defaultSalesmen = ['Akansha', 'Asha', 'Pranav', 'Ashish', 'Harshit', 'Shatrughan', 'Sonam'];
+  const defaultSalesmen = ['Akansha', 'Asha', 'Pranav', 'Ashish', 'Harshit', 'Shatrughan', 'Sonam', 'Aarti'];
   for (const name of defaultSalesmen) {
     try {
       await db.execute({ sql: 'INSERT OR IGNORE INTO salesmen (name) VALUES (?)', args: [name] });

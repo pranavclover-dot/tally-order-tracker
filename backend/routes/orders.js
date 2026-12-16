@@ -273,6 +273,21 @@ router.patch('/:id/deadline', async (req, res) => {
   res.json({ ...updated, daysLeft: calcDaysLeft(updated.delivery_deadline) });
 });
 
+// PATCH /orders/:id/ready — dispatch team marks an order ready (or not)
+const READY_USERS = ['anuradha', 'anoop', 'aarti'];
+router.patch('/:id/ready', async (req, res) => {
+  const by = String(req.body.by || '').trim();
+  if (!READY_USERS.includes(by.toLowerCase())) return res.status(403).json({ error: 'Only Anuradha, Anoop and Aarti can mark orders ready' });
+  const ready = req.body.ready ? 1 : 0;
+  const r = await db.execute({
+    sql: 'UPDATE orders SET ready = ?, ready_by = ?, ready_at = ? WHERE id = ?',
+    args: [ready, ready ? by : null, ready ? new Date().toISOString() : null, req.params.id],
+  });
+  if (r.rowsAffected === 0) return res.status(404).json({ error: 'Order not found' });
+  const updated = (await db.execute({ sql: 'SELECT id, ready, ready_by, ready_at FROM orders WHERE id = ?', args: [req.params.id] })).rows[0];
+  res.json({ ...updated });
+});
+
 router.patch('/:id/status', async (req, res) => {
   const { status } = req.body;
   const valid = ['pending', 'shipped', 'completed', 'cancelled'];

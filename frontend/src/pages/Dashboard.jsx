@@ -205,7 +205,7 @@ export default function Dashboard() {
                       </td>
                       <td className="px-4 py-3 text-right font-medium text-gray-800">{formatINR(order.amount)}</td>
                       <td className="px-4 py-3">
-                        <StatusBadge order={order} styles={STATUS_STYLES} />
+                        <StatusBadge order={order} styles={STATUS_STYLES} onChange={(id, data) => setOrders(os => os.map(o => (o.id === id ? { ...o, ...data } : o)))} />
                       </td>
                     </tr>
                   ))
