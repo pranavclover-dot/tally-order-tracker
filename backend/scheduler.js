@@ -116,12 +116,11 @@ async function checkManagerOverdue() {
 }
 
 async function checkSalesManagerReminders() {
-  // Anoop and Shani get one notification per order on each of the 3 days before the
-  // delivery date (3 days, 2 days and 1 day before)
-  const managersResult = await db.execute(
-    "SELECT name, email FROM salesmen WHERE (name LIKE '%Anoop%' OR name LIKE '%Shani%') AND email IS NOT NULL AND email != ''"
-  );
-  const managers = managersResult.rows;
+  // Who gets a notification for every order, and how many days before delivery:
+  // Anoop and Shani on each of the 3 days before; Pranav the day before.
+  const WATCHERS = { anoop: [3, 2, 1], shani: [3, 2, 1], pranav: [1] };
+  const managers = (await db.execute('SELECT name, email FROM salesmen')).rows
+    .filter(m => WATCHERS[String(m.name || '').trim().toLowerCase()]);
   if (managers.length === 0) return;
 
   const ordersResult = await db.execute("SELECT * FROM orders WHERE status = 'pending'");
@@ -134,6 +133,7 @@ async function checkSalesManagerReminders() {
     const pushTitle = daysLeft === 1 ? 'Order Due Tomorrow' : `Order Due in ${daysLeft} Days`;
 
     for (const mgr of managers) {
+      if (!WATCHERS[String(mgr.name).trim().toLowerCase()].includes(daysLeft)) continue;
       const exists = (await db.execute({
         sql: 'SELECT id FROM notifications WHERE order_id=? AND type=? AND LOWER(salesman_name)=LOWER(?)',
         args: [order.id, type, mgr.name],
@@ -145,9 +145,11 @@ async function checkSalesManagerReminders() {
           sql: `INSERT INTO notifications (order_id,salesman_name,salesman_email,message,type,days_before_deadline,sent_at,is_read) VALUES (?,?,?,?,?,?,?,0)`,
           args: [order.id, mgr.name, mgr.email, message, type, daysLeft, new Date().toISOString()],
         });
-        sendReminderEmail(mgr.email, mgr.name, order, daysLeft)
-          .then(() => console.log(`[Scheduler] Sales mgr ${type} email: ${order.order_number} → ${mgr.email}`))
-          .catch(err => console.error(`[Scheduler] Sales mgr email failed ${order.order_number}:`, err.message));
+        if (mgr.email) {
+          sendReminderEmail(mgr.email, mgr.name, order, daysLeft)
+            .then(() => console.log(`[Scheduler] Sales mgr ${type} email: ${order.order_number} → ${mgr.email}`))
+            .catch(err => console.error(`[Scheduler] Sales mgr email failed ${order.order_number}:`, err.message));
+        }
         sendPushToSalesman(mgr.name, pushTitle, message, order.id).catch(() => {});
       }
     }
