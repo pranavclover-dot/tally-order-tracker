@@ -72,6 +72,9 @@ async function initDB() {
   try { await db.execute('ALTER TABLE orders ADD COLUMN balance REAL'); } catch (_) {}
 
   // "Ready" flag set by the dispatch team (Anuradha, Anoop, Aarti)
+  // Date (India time) of the last daily reminder run, so it runs once a day
+  try { await db.execute('ALTER TABLE reminder_config ADD COLUMN last_daily_run TEXT'); } catch (_) {}
+
   // (the "ready" columns hold Packed; "dispatch_ready" is Neeraj's Ready switch)
   for (const col of ['ready INTEGER DEFAULT 0', 'ready_by TEXT', 'ready_at TEXT',
                      'dispatch_ready INTEGER DEFAULT 0', 'dispatch_ready_by TEXT', 'dispatch_ready_at TEXT']) {

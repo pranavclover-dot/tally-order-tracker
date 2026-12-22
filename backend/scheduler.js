@@ -35,49 +35,37 @@ async function checkDeadlines() {
 
   for (const order of ordersResult.rows) {
     const daysLeft = getDaysLeft(order.delivery_deadline);
+    const due = thresholds.filter(t => daysLeft <= t);
+    if (!due.length) continue;
+
+    // Only the most urgent reminder reached, and only once: an order added late
+    // (say 1 day before) gets one reminder, not the 7-, 4- and 2-day ones together.
+    const target = Math.min(...due);
+    const sent = (await db.execute({
+      sql: "SELECT MIN(days_before_deadline) AS m FROM notifications WHERE order_id=? AND type IN ('in-app','email','push')",
+      args: [order.id],
+    })).rows[0];
+    if (sent && sent.m !== null && sent.m !== undefined && Number(sent.m) <= target) continue;
+
     const message = buildMessage(order, daysLeft);
+    // Record it first, so a failed email can't make it repeat on the next run
+    await db.execute({
+      sql: `INSERT INTO notifications (order_id,salesman_name,salesman_email,message,type,days_before_deadline,sent_at,is_read) VALUES (?,?,?,?,?,?,?,0)`,
+      args: [order.id, order.salesman_name, order.salesman_email, message, config.inapp_enabled ? 'in-app' : 'push', target, new Date().toISOString()],
+    });
+    console.log(`[Scheduler] Reminder: ${order.order_number} (≤${target}d)`);
 
-    for (const threshold of thresholds) {
-      if (daysLeft <= threshold) {
-        if (config.inapp_enabled) {
-          const exists = (await db.execute({
-            sql: "SELECT id FROM notifications WHERE order_id=? AND days_before_deadline=? AND type='in-app'",
-            args: [order.id, threshold],
-          })).rows[0];
-          if (!exists) {
-            await db.execute({
-              sql: `INSERT INTO notifications (order_id,salesman_name,salesman_email,message,type,days_before_deadline,sent_at,is_read) VALUES (?,?,?,?,'in-app',?,?,0)`,
-              args: [order.id, order.salesman_name, order.salesman_email, message, threshold, new Date().toISOString()],
-            });
-            console.log(`[Scheduler] In-app: ${order.order_number} (≤${threshold}d)`);
-          }
-        }
-        if (config.email_enabled) {
-          const exists = (await db.execute({
-            sql: "SELECT id FROM notifications WHERE order_id=? AND days_before_deadline=? AND type='email'",
-            args: [order.id, threshold],
-          })).rows[0];
-          if (!exists) {
-            sendReminderEmail(order.salesman_email, order.salesman_name, order, daysLeft)
-              .then(async () => {
-                await db.execute({
-                  sql: `INSERT INTO notifications (order_id,salesman_name,salesman_email,message,type,days_before_deadline,sent_at,is_read) VALUES (?,?,?,?,'email',?,?,0)`,
-                  args: [order.id, order.salesman_name, order.salesman_email, message, threshold, new Date().toISOString()],
-                });
-                console.log(`[Scheduler] Email: ${order.order_number} → ${order.salesman_email}`);
-              })
-              .catch(err => console.error(`[Scheduler] Email failed ${order.order_number}:`, err.message));
+    sendPushToSalesman(
+      order.salesman_name,
+      `Order Tracker — ${daysLeft <= 0 ? 'OVERDUE' : `${daysLeft}d left`}`,
+      message,
+      order.id
+    ).catch(() => {});
 
-            // Web push — salesman-targeted
-            sendPushToSalesman(
-              order.salesman_name,
-              `Order Tracker — ${daysLeft <= 0 ? 'OVERDUE' : `${daysLeft}d left`}`,
-              message,
-              order.id
-            ).catch(() => {});
-          }
-        }
-      }
+    if (config.email_enabled && order.salesman_email) {
+      sendReminderEmail(order.salesman_email, order.salesman_name, order, daysLeft)
+        .then(() => console.log(`[Scheduler] Email: ${order.order_number} → ${order.salesman_email}`))
+        .catch(err => console.error(`[Scheduler] Email failed ${order.order_number}:`, err.message));
     }
   }
 }
@@ -188,22 +176,41 @@ async function checkFollowUpReminders() {
   }
 }
 
+// The daily run happens once per day (India time), at 11:30 AM or the first time the
+// server is awake after that. Render's free plan sleeps the server, so a GitHub job
+// wakes it and calls /api/cron/daily at 11:30; the in-process timer is a backup.
+function istNow() {
+  const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+  return { date: ist.toISOString().slice(0, 10), minutes: ist.getUTCHours() * 60 + ist.getUTCMinutes() };
+}
+
+async function runDaily(source) {
+  const { date, minutes } = istNow();
+  if (minutes < 11 * 60 + 30) return { ran: false, reason: 'before 11:30 AM' };
+  // Claim today's run; only one caller wins
+  const claim = await db.execute({
+    sql: 'UPDATE reminder_config SET last_daily_run = ? WHERE id = 1 AND (last_daily_run IS NULL OR last_daily_run <> ?)',
+    args: [date, date],
+  });
+  if (claim.rowsAffected === 0) return { ran: false, reason: 'already ran today' };
+
+  console.log(`[Scheduler] Daily run for ${date} (${source})`);
+  try { await syncOrdersFromTally(); } catch (e) { console.error('[Scheduler] Tally sync failed:', e.message); }
+  await checkDeadlines();
+  await checkManagerOverdue();
+  await checkSalesManagerReminders();
+  await checkFollowUpReminders();
+  return { ran: true, date };
+}
+
 function startScheduler() {
-  cron.schedule('30 11 * * *', async () => {
-    console.log('[Scheduler] Daily 11:30 AM run');
-    await syncOrdersFromTally();
-    await checkDeadlines();
-    await checkManagerOverdue();
-    await checkSalesManagerReminders();
-    await checkFollowUpReminders();
+  cron.schedule('30 11 * * *', () => {
+    runDaily('timer').catch(err => console.error('[Scheduler] Daily run failed:', err.message));
   }, { timezone: 'Asia/Kolkata' });
 
-  setTimeout(async () => {
-    console.log('[Scheduler] Initial check...');
-    await checkDeadlines();
-    await checkManagerOverdue();
-    await checkSalesManagerReminders();
-    await checkFollowUpReminders();
+  // Catch up if the server was asleep at 11:30 (does nothing before 11:30 or if done today)
+  setTimeout(() => {
+    runDaily('startup').catch(err => console.error('[Scheduler] Daily run failed:', err.message));
   }, 2000);
 }
 
@@ -214,4 +221,4 @@ async function runNow() {
   await checkSalesManagerReminders();
 }
 
-module.exports = { startScheduler, runNow };
+module.exports = { startScheduler, runNow, runDaily };

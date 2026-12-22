@@ -4,7 +4,7 @@ const cors = require('cors');
 const path = require('path');
 const { initDB, db } = require('./db');
 const { syncOrdersFromTally } = require('./tally');
-const { startScheduler, runNow } = require('./scheduler');
+const { startScheduler, runNow, runDaily } = require('./scheduler');
 
 const authRouter = require('./routes/auth');
 const ordersRouter = require('./routes/orders');
@@ -93,6 +93,16 @@ app.post('/api/admin/push-salesman', async (req, res) => {
       orderId
     );
     res.json({ success: true, message: `Push sent to ${salesmanName}` });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Called by the daily GitHub job at 11:30 AM India time (wakes the server and runs the
+// reminders once; does nothing before 11:30 or if today's run already happened)
+app.get('/api/cron/daily', async (req, res) => {
+  try {
+    res.json(await runDaily('wake-up job'));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

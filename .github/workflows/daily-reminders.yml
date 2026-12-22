@@ -1,0 +1,25 @@
+# Wakes the Render server (free plan sleeps) and runs the daily order reminders at
+# 11:30 AM India time. Starts at 11:15 to allow for GitHub's start delays, keeps the
+# server awake, and asks it to run; the server itself waits until 11:30 and runs once.
+name: Daily order reminders
+
+on:
+  schedule:
+    - cron: '45 5 * * *'   # 05:45 UTC = 11:15 AM India time
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Wake the server and run reminders
+        run: |
+          URL=https://tally-backend-hb2b.onrender.com/api/cron/daily
+          for i in $(seq 1 80); do
+            r=$(curl -s --max-time 90 "$URL" || true)
+            echo "$(date -u +%H:%M:%S) $r"
+            if echo "$r" | grep -q '"ran":true\|already ran today'; then exit 0; fi
+            sleep 30
+          done
+          echo "Reminders did not run"; exit 1
