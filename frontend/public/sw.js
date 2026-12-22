@@ -1,4 +1,4 @@
-const CACHE = 'order-tracker-v3';
+const CACHE = 'order-tracker-v4';
 const PRECACHE = ['/', '/index.html'];
 
 // Install: cache shell
@@ -69,12 +69,11 @@ self.addEventListener('notificationclick', (event) => {
     const id = Number(event.notification.data?.orderId) || 0;
     const here = id ? `/?order=${id}` : '/';
     const open = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // Tell any open Sales Order screen which order to show (it opens it in place)
+    if (id) open.forEach(c => { try { c.postMessage({ type: 'open-order', id }); } catch (_) {} });
     const existing = open.find(c => 'focus' in c);
     if (existing) {
-      try {
-        const c = id && 'navigate' in existing ? (await existing.navigate(here)) || existing : existing;
-        return await c.focus();
-      } catch (_) { /* fall through and open one */ }
+      try { return await existing.focus(); } catch (_) { /* fall through and open one */ }
     }
     return clients.openWindow(IS_IOS ? here : (id ? CLOVER_SALES_ORDER + '?order=' + id : CLOVER_SALES_ORDER));
   })());

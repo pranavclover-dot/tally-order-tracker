@@ -24,6 +24,16 @@ const NAV_LINKS = [
 export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
+
+  // A tapped notification tells this screen which order to open
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMsg = e => {
+      if (e.data?.type === 'open-order' && e.data.id) navigate(`/?order=${e.data.id}`);
+    };
+    navigator.serviceWorker.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker.removeEventListener('message', onMsg);
+  }, [navigate]);
   const [showConfig, setShowConfig] = useState(false);
   const [showComplete, setShowComplete] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);

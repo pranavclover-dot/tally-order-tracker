@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { RefreshCw, Search, AlertTriangle, Clock, Calendar, CheckCircle, Package, Plus } from 'lucide-react';
 import api from '../api/client';
 import DeadlineBadge from '../components/DeadlineBadge';
@@ -60,12 +61,14 @@ export default function Dashboard() {
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
 
   // Opened from a notification (?order=ID): show that order straight away
+  const { search: query } = useLocation();
+  const goTo = useNavigate();
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('order');
+    const id = new URLSearchParams(query).get('order');
     if (!id) return;
-    window.history.replaceState(null, '', window.location.pathname);
+    goTo('/', { replace: true });
     api.get(`/orders/${encodeURIComponent(id)}`).then(r => setSelected(r.data)).catch(() => {});
-  }, []);
+  }, [query, goTo]);
   // reload after orders are completed from photos (Complete Orders in the menu)
   useEffect(() => {
     window.addEventListener('orders-changed', fetchOrders);
