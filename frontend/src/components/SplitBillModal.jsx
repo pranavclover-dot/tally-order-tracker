@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, Plus, Trash2, Truck, Package, Loader2, Upload, Camera, CheckCircle2, RotateCcw, Eye } from 'lucide-react';
+import { X, Plus, Truck, Package, Loader2, Upload, Camera, CheckCircle2, RotateCcw, Eye } from 'lucide-react';
 import api from '../api/client';
 
 const formatDate = (d) => {
@@ -159,13 +159,6 @@ export default function SplitBillModal({ order, onClose }) {
     } catch (e) { console.error(e); }
   };
 
-  const handleDelete = async (itemId) => {
-    try {
-      await api.delete(`/orders/${order.id}/items/${itemId}`);
-      setItems(prev => prev.filter(i => i.id !== itemId));
-    } catch (e) { console.error(e); }
-  };
-
   const viewProof = (itemId) => {
     window.open(`${api.defaults.baseURL}/orders/${order.id}/items/${itemId}/proof`, '_blank');
   };
@@ -230,10 +223,6 @@ export default function SplitBillModal({ order, onClose }) {
                         )}
                       </div>
                     </div>
-                    <button onClick={() => handleDelete(item.id)}
-                      className="p-1.5 hover:bg-red-50 rounded-lg transition-colors flex-shrink-0">
-                      <Trash2 className="w-3.5 h-3.5 text-gray-300 hover:text-red-400" />
-                    </button>
                   </div>
 
                   <div className="flex gap-2 mt-3">

@@ -106,13 +106,9 @@ router.put('/:itemId', async (req, res) => {
   res.json({ ...updated, has_proof: !!updated.proof_image, proof_image: undefined });
 });
 
-router.delete('/:itemId', async (req, res) => {
-  const result = await db.execute({
-    sql: 'DELETE FROM order_items WHERE id = ? AND order_id = ?',
-    args: [req.params.itemId, req.params.id],
-  });
-  if (result.rowsAffected === 0) return res.status(404).json({ error: 'Item not found' });
-  res.json({ success: true });
+// Products can't be deleted from an order by anyone
+router.delete('/:itemId', (req, res) => {
+  res.status(403).json({ error: 'Products cannot be deleted from an order' });
 });
 
 module.exports = router;
