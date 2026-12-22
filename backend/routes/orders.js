@@ -47,6 +47,9 @@ router.get('/salesman-emails', async (req, res) => {
   res.json(result.rows);
 });
 
+// Other spellings of a salesperson's name seen on orders (so they still see those orders)
+const NAME_ALIASES = { asha: ['aasha'], aarti: ['arti'], anoop: ['anoo'] };
+
 router.get('/', async (req, res) => {
   const { status, salesman, urgency } = req.query;
   let sql = `SELECT o.*,
@@ -57,7 +60,13 @@ router.get('/', async (req, res) => {
   const args = [];
 
   if (status && status !== 'all') { sql += ' AND status = ?'; args.push(status); }
-  if (salesman) { sql += ' AND salesman_name LIKE ?'; args.push(`%${salesman}%`); }
+  if (salesman) {
+    // Exact name match (a "contains" match let Priya see Priyanka's orders)
+    const me = String(salesman).trim().toLowerCase();
+    const names = [me, ...(NAME_ALIASES[me] || [])];
+    sql += ` AND LOWER(TRIM(salesman_name)) IN (${names.map(() => '?').join(',')})`;
+    args.push(...names);
+  }
   sql += ' ORDER BY delivery_deadline ASC';
 
   const result = await db.execute({ sql, args });
