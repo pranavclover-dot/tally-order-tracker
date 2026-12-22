@@ -277,7 +277,7 @@ router.patch('/:id/deadline', async (req, res) => {
 const READY_USERS = ['anuradha', 'anoop', 'aarti', 'neeraj'];
 router.patch('/:id/ready', async (req, res) => {
   const by = String(req.body.by || '').trim();
-  if (!READY_USERS.includes(by.toLowerCase())) return res.status(403).json({ error: 'Only Anuradha, Anoop, Aarti and Neeraj can mark orders ready' });
+  if (!READY_USERS.includes(by.toLowerCase())) return res.status(403).json({ error: 'Only Anuradha, Anoop, Aarti and Neeraj can mark orders packed' });
   const ready = req.body.ready ? 1 : 0;
   const r = await db.execute({
     sql: 'UPDATE orders SET ready = ?, ready_by = ?, ready_at = ? WHERE id = ?',

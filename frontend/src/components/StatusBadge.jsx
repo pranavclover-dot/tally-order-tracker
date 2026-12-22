@@ -25,7 +25,8 @@ function Pill({ order, styles }) {
   );
 }
 
-// Anuradha, Anoop and Aarti get a Ready switch; everyone sees the Ready tag.
+// Anuradha, Anoop, Aarti and Neeraj get a Packed switch. When it's on, everyone
+// sees a green "Packed" in place of the status; the order stays in the list.
 export default function StatusBadge({ order, styles, onChange }) {
   const me = localStorage.getItem('salesmanName') || '';
   const canToggle = canMarkReady(me) && order.status !== 'completed' && order.status !== 'cancelled';
@@ -41,25 +42,26 @@ export default function StatusBadge({ order, styles, onChange }) {
       const { data } = await api.patch(`/orders/${order.id}/ready`, { ready: !ready, by: me });
       onChange?.(order.id, data);
     } catch (err) {
-      alert(err.response?.data?.error || 'Could not update Ready');
+      alert(err.response?.data?.error || 'Could not update Packed');
     } finally { setSaving(false); }
   };
 
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
-      <Pill order={order} styles={styles} />
-      {ready && (
-        <span title={`Marked ready by ${order.ready_by || '?'}${when ? ' · ' + when : ''}`}
+      {ready ? (
+        <span title={`Packed - marked by ${order.ready_by || '?'}${when ? ' · ' + when : ''}`}
           className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500 text-white whitespace-nowrap">
-          ✓ Ready
+          ✓ Packed
         </span>
+      ) : (
+        <Pill order={order} styles={styles} />
       )}
       {canToggle && (
         <button onClick={toggle} disabled={saving} role="switch" aria-checked={ready}
-          title={ready ? 'Tap to mark NOT ready' : 'Tap to mark ready'}
+          title={ready ? 'Tap to mark NOT packed' : 'Tap to mark packed'}
           className={`relative inline-flex items-center h-5 w-9 rounded-full transition-colors shrink-0 ${ready ? 'bg-emerald-500' : 'bg-gray-300'} ${saving ? 'opacity-50' : ''}`}>
           <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform ${ready ? 'translate-x-4' : 'translate-x-0.5'}`} />
-          <span className="sr-only">Ready</span>
+          <span className="sr-only">Packed</span>
         </button>
       )}
     </div>
