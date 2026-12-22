@@ -171,14 +171,14 @@ async function checkOverdue7() {
     const late = -daysLeft;
     const recipients = [...new Set([order.salesman_name, 'Anoop', 'Shani']
       .filter(Boolean).map(n => String(n).trim()).filter(Boolean)
-      .map(n => n.toLowerCase()))];
+      .map(n => require('./names').loginName(n)))];
     for (const who of recipients) {
       const exists = (await db.execute({
         sql: "SELECT id FROM notifications WHERE order_id=? AND type='overdue-7' AND LOWER(salesman_name)=?",
         args: [order.id, who],
       })).rows[0];
       if (exists) continue;
-      const name = who === String(order.salesman_name || '').trim().toLowerCase() ? order.salesman_name : who[0].toUpperCase() + who.slice(1);
+      const name = who[0].toUpperCase() + who.slice(1);
       const message = `Order ${order.order_number} for ${order.customer_name} is ${late} days overdue — Salesman: ${order.salesman_name}`;
       await db.execute({
         sql: `INSERT INTO notifications (order_id,salesman_name,salesman_email,message,type,days_before_deadline,sent_at,is_read) VALUES (?,?,?,?,'overdue-7',?,?,0)`,

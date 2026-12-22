@@ -47,8 +47,7 @@ router.get('/salesman-emails', async (req, res) => {
   res.json(result.rows);
 });
 
-// Other spellings of a salesperson's name seen on orders (so they still see those orders)
-const NAME_ALIASES = { asha: ['aasha'], aarti: ['arti'], anoop: ['anoo'] };
+const { allSpellings } = require('../names');
 
 router.get('/', async (req, res) => {
   const { status, salesman, urgency } = req.query;
@@ -62,8 +61,7 @@ router.get('/', async (req, res) => {
   if (status && status !== 'all') { sql += ' AND status = ?'; args.push(status); }
   if (salesman) {
     // Exact name match (a "contains" match let Priya see Priyanka's orders)
-    const me = String(salesman).trim().toLowerCase();
-    const names = [me, ...(NAME_ALIASES[me] || [])];
+    const names = allSpellings(salesman);
     sql += ` AND LOWER(TRIM(salesman_name)) IN (${names.map(() => '?').join(',')})`;
     args.push(...names);
   }

@@ -193,9 +193,11 @@ async function sendPushToAll(title, body) {
 async function sendPushToSalesman(salesmanName, title, body, orderId) {
   if (!process.env.VAPID_PUBLIC_KEY || !salesmanName) return;
   const { db } = require('./db');
+  // An order saved as AASHA still reaches Asha's phone (see names.js)
+  const names = require('./names').allSpellings(salesmanName);
   const rows = (await db.execute({
-    sql: 'SELECT id, subscription FROM push_subscriptions WHERE LOWER(salesman_name) = LOWER(?)',
-    args: [salesmanName],
+    sql: `SELECT id, subscription FROM push_subscriptions WHERE LOWER(TRIM(salesman_name)) IN (${names.map(() => '?').join(',')})`,
+    args: names,
   })).rows;
   for (const row of rows) {
     try {
