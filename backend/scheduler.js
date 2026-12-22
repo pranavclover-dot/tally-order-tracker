@@ -116,7 +116,8 @@ async function checkManagerOverdue() {
 }
 
 async function checkSalesManagerReminders() {
-  // Anoop and Shani get notified 1 day before AND on the day of deadline
+  // Anoop and Shani get one notification per order on each of the 3 days before the
+  // delivery date (3 days, 2 days and 1 day before)
   const managersResult = await db.execute(
     "SELECT name, email FROM salesmen WHERE (name LIKE '%Anoop%' OR name LIKE '%Shani%') AND email IS NOT NULL AND email != ''"
   );
@@ -126,16 +127,16 @@ async function checkSalesManagerReminders() {
   const ordersResult = await db.execute("SELECT * FROM orders WHERE status = 'pending'");
   for (const order of ordersResult.rows) {
     const daysLeft = getDaysLeft(order.delivery_deadline);
-    if (daysLeft !== 1 && daysLeft !== 0) continue;
+    if (daysLeft < 1 || daysLeft > 3) continue;
 
-    const type = daysLeft === 0 ? 'sales-mgr-today' : 'sales-mgr-1day';
-    const daysLabel = daysLeft === 0 ? 'due TODAY' : 'due tomorrow';
-    const pushTitle = daysLeft === 0 ? 'Order Due TODAY' : 'Order Due Tomorrow';
+    const type = `sales-mgr-${daysLeft}day`;
+    const daysLabel = daysLeft === 1 ? 'due tomorrow' : `due in ${daysLeft} days`;
+    const pushTitle = daysLeft === 1 ? 'Order Due Tomorrow' : `Order Due in ${daysLeft} Days`;
 
     for (const mgr of managers) {
       const exists = (await db.execute({
-        sql: 'SELECT id FROM notifications WHERE order_id=? AND type=? AND salesman_email=?',
-        args: [order.id, type, mgr.email],
+        sql: 'SELECT id FROM notifications WHERE order_id=? AND type=? AND LOWER(salesman_name)=LOWER(?)',
+        args: [order.id, type, mgr.name],
       })).rows[0];
 
       if (!exists) {

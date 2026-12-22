@@ -40,7 +40,7 @@ app.use('/api/salesmen', salesmenRouter);
 
 app.get('/api/config/reminders', async (req, res) => {
   const result = await db.execute('SELECT * FROM reminder_config WHERE id = 1');
-  res.json(result.rows[0] || { days_before: '7,3,1', email_enabled: 1, inapp_enabled: 1 });
+  res.json(result.rows[0] || { days_before: '7,5,3', email_enabled: 1, inapp_enabled: 1 });
 });
 
 app.put('/api/config/reminders', async (req, res) => {
