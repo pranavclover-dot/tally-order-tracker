@@ -156,6 +156,40 @@ async function checkSalesManagerReminders() {
   }
 }
 
+// Once an order is 7 days overdue (and still not completed), notify its salesperson,
+// Anoop and Shani once. Orders that were already past that point when this started
+// (deadline before OVERDUE7_FROM) are left out, so there's no burst of old ones.
+const OVERDUE7_FROM = '2026-12-16';
+async function checkOverdue7() {
+  const ordersResult = await db.execute({
+    sql: "SELECT * FROM orders WHERE status = 'pending' AND delivery_deadline >= ?",
+    args: [OVERDUE7_FROM],
+  });
+  for (const order of ordersResult.rows) {
+    const daysLeft = getDaysLeft(order.delivery_deadline);
+    if (daysLeft > -7) continue;
+    const late = -daysLeft;
+    const recipients = [...new Set([order.salesman_name, 'Anoop', 'Shani']
+      .filter(Boolean).map(n => String(n).trim()).filter(Boolean)
+      .map(n => n.toLowerCase()))];
+    for (const who of recipients) {
+      const exists = (await db.execute({
+        sql: "SELECT id FROM notifications WHERE order_id=? AND type='overdue-7' AND LOWER(salesman_name)=?",
+        args: [order.id, who],
+      })).rows[0];
+      if (exists) continue;
+      const name = who === String(order.salesman_name || '').trim().toLowerCase() ? order.salesman_name : who[0].toUpperCase() + who.slice(1);
+      const message = `Order ${order.order_number} for ${order.customer_name} is ${late} days overdue — Salesman: ${order.salesman_name}`;
+      await db.execute({
+        sql: `INSERT INTO notifications (order_id,salesman_name,salesman_email,message,type,days_before_deadline,sent_at,is_read) VALUES (?,?,?,?,'overdue-7',?,?,0)`,
+        args: [order.id, name, '', message, daysLeft, new Date().toISOString()],
+      });
+      console.log(`[Scheduler] 7 days overdue: ${order.order_number} → ${name}`);
+      sendPushToSalesman(name, '⚠️ Order 7 Days Overdue', message, order.id).catch(() => {});
+    }
+  }
+}
+
 async function checkFollowUpReminders() {
   const ordersResult = await db.execute("SELECT * FROM orders WHERE status = 'pending'");
 
@@ -202,6 +236,7 @@ async function runDaily(source) {
   await checkDeadlines();
   await checkManagerOverdue();
   await checkSalesManagerReminders();
+  await checkOverdue7();
   await checkFollowUpReminders();
   return { ran: true, date };
 }
