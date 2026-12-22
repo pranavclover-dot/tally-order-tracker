@@ -58,6 +58,14 @@ export default function Dashboard() {
   }, [amManager, myName]);
 
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
+
+  // Opened from a notification (?order=ID): show that order straight away
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('order');
+    if (!id) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    api.get(`/orders/${encodeURIComponent(id)}`).then(r => setSelected(r.data)).catch(() => {});
+  }, []);
   // reload after orders are completed from photos (Complete Orders in the menu)
   useEffect(() => {
     window.addEventListener('orders-changed', fetchOrders);

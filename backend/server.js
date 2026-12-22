@@ -82,14 +82,15 @@ app.post('/api/push/unsubscribe', async (req, res) => {
 
 // Send a test push to a specific salesman
 app.post('/api/admin/push-salesman', async (req, res) => {
-  const { salesmanName, title, body } = req.body;
+  const { salesmanName, title, body, orderId } = req.body;
   if (!salesmanName) return res.status(400).json({ error: 'salesmanName required' });
   try {
     const { sendPushToSalesman } = require('./mailer');
     await sendPushToSalesman(
       salesmanName,
       title || 'Test Notification',
-      body || `Hello ${salesmanName}! Push notifications are working.`
+      body || `Hello ${salesmanName}! Push notifications are working.`,
+      orderId
     );
     res.json({ success: true, message: `Push sent to ${salesmanName}` });
   } catch (err) {

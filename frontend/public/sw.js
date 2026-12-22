@@ -1,4 +1,4 @@
-const CACHE = 'order-tracker-v2';
+const CACHE = 'order-tracker-v3';
 const PRECACHE = ['/', '/index.html'];
 
 // Install: cache shell
@@ -65,11 +65,17 @@ const IS_IOS = /iPad|iPhone|iPod/.test(self.navigator.userAgent) ||
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil((async () => {
+    // Notifications about one order carry its id: open Sales Order with that order showing
+    const id = Number(event.notification.data?.orderId) || 0;
+    const here = id ? `/?order=${id}` : '/';
     const open = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     const existing = open.find(c => 'focus' in c);
     if (existing) {
-      try { return await existing.focus(); } catch (_) { /* fall through and open one */ }
+      try {
+        const c = id && 'navigate' in existing ? (await existing.navigate(here)) || existing : existing;
+        return await c.focus();
+      } catch (_) { /* fall through and open one */ }
     }
-    return clients.openWindow(IS_IOS ? '/' : CLOVER_SALES_ORDER);
+    return clients.openWindow(IS_IOS ? here : (id ? CLOVER_SALES_ORDER + '?order=' + id : CLOVER_SALES_ORDER));
   })());
 });

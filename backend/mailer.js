@@ -189,7 +189,8 @@ async function sendPushToAll(title, body) {
   }
 }
 
-async function sendPushToSalesman(salesmanName, title, body) {
+// orderId (optional): tapping the notification opens that order
+async function sendPushToSalesman(salesmanName, title, body, orderId) {
   if (!process.env.VAPID_PUBLIC_KEY || !salesmanName) return;
   const { db } = require('./db');
   const rows = (await db.execute({
@@ -198,7 +199,7 @@ async function sendPushToSalesman(salesmanName, title, body) {
   })).rows;
   for (const row of rows) {
     try {
-      await webpush.sendNotification(JSON.parse(row.subscription), JSON.stringify({ title, body }));
+      await webpush.sendNotification(JSON.parse(row.subscription), JSON.stringify({ title, body, orderId: orderId || null }));
     } catch (err) {
       if (err.statusCode === 410 || err.statusCode === 404) {
         await db.execute({ sql: 'DELETE FROM push_subscriptions WHERE id = ?', args: [row.id] });

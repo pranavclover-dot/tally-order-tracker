@@ -198,7 +198,7 @@ router.post('/complete-from-photos', uploadPhotos, async (req, res) => {
         photo.matches.push({ read, result: 'completed', order: brief(o) });
         if (o.salesman_name) {
           sendPushToSalesman(o.salesman_name, 'Order completed',
-            `${o.order_number} – ${o.customer_name} was marked completed${by ? ' by ' + by : ''}.`).catch(() => {});
+            `${o.order_number} – ${o.customer_name} was marked completed${by ? ' by ' + by : ''}.`, o.id).catch(() => {});
         }
       } else if (m.result === 'already_completed') {
         photo.matches.push({ read, result: 'already_completed', order: brief(m.order) });

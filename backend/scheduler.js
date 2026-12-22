@@ -72,7 +72,8 @@ async function checkDeadlines() {
             sendPushToSalesman(
               order.salesman_name,
               `Order Tracker — ${daysLeft <= 0 ? 'OVERDUE' : `${daysLeft}d left`}`,
-              message
+              message,
+              order.id
             ).catch(() => {});
           }
         }
@@ -101,7 +102,7 @@ async function checkManagerOverdue() {
         sendManagerOverdueEmail(order, 0)
           .then(() => console.log(`[Scheduler] Manager due-today email: ${order.order_number}`))
           .catch(err => console.error(`[Scheduler] Manager due-today email failed ${order.order_number}:`, err.message));
-        sendPushToSalesman(order.salesman_name, '📦 Order Due TODAY', `Order ${order.order_number} for ${order.customer_name} is due today`).catch(() => {});
+        sendPushToSalesman(order.salesman_name, '📦 Order Due TODAY', `Order ${order.order_number} for ${order.customer_name} is due today`, order.id).catch(() => {});
       }
     }
 
@@ -158,7 +159,7 @@ async function checkSalesManagerReminders() {
         sendReminderEmail(mgr.email, mgr.name, order, daysLeft)
           .then(() => console.log(`[Scheduler] Sales mgr ${type} email: ${order.order_number} → ${mgr.email}`))
           .catch(err => console.error(`[Scheduler] Sales mgr email failed ${order.order_number}:`, err.message));
-        sendPushToSalesman(mgr.name, pushTitle, message).catch(() => {});
+        sendPushToSalesman(mgr.name, pushTitle, message, order.id).catch(() => {});
       }
     }
   }
