@@ -72,7 +72,9 @@ async function initDB() {
   try { await db.execute('ALTER TABLE orders ADD COLUMN balance REAL'); } catch (_) {}
 
   // "Ready" flag set by the dispatch team (Anuradha, Anoop, Aarti)
-  for (const col of ['ready INTEGER DEFAULT 0', 'ready_by TEXT', 'ready_at TEXT']) {
+  // (the "ready" columns hold Packed; "dispatch_ready" is Neeraj's Ready switch)
+  for (const col of ['ready INTEGER DEFAULT 0', 'ready_by TEXT', 'ready_at TEXT',
+                     'dispatch_ready INTEGER DEFAULT 0', 'dispatch_ready_by TEXT', 'dispatch_ready_at TEXT']) {
     try { await db.execute(`ALTER TABLE orders ADD COLUMN ${col}`); } catch (_) {}
   }
 

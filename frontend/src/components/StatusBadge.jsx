@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import api from '../api/client';
-import { canMarkReady } from '../managers';
+import { canMarkReady, canMarkDispatchReady } from '../managers';
 
 // Status pill for the order lists. When only some items of a split order have
 // been dispatched it shows how many are still pending (e.g. "1 pending").
@@ -25,44 +25,71 @@ function Pill({ order, styles }) {
   );
 }
 
-// Anuradha, Anoop, Aarti and Neeraj get a Packed switch. When it's on, everyone
-// sees a green "Packed" in place of the status; the order stays in the list.
+const fmt = iso => iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+
+function Switch({ on, onColor, saving, onClick, label }) {
+  return (
+    <button onClick={onClick} disabled={saving} role="switch" aria-checked={on}
+      title={on ? `Tap to mark NOT ${label.toLowerCase()}` : `Tap to mark ${label.toLowerCase()}`}
+      className={`relative inline-flex items-center h-5 w-9 rounded-full transition-colors shrink-0 ${on ? onColor : 'bg-gray-300'} ${saving ? 'opacity-50' : ''}`}>
+      <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform ${on ? 'translate-x-4' : 'translate-x-0.5'}`} />
+      <span className="sr-only">{label}</span>
+    </button>
+  );
+}
+
+// Anuradha, Anoop, Aarti and Neeraj get a green Packed switch; Neeraj also gets an
+// orange Ready switch. When either is on, everyone sees it in place of the status;
+// the order stays in the list.
 export default function StatusBadge({ order, styles, onChange }) {
   const me = localStorage.getItem('salesmanName') || '';
-  const canToggle = canMarkReady(me) && order.status !== 'completed' && order.status !== 'cancelled';
-  const [saving, setSaving] = useState(false);
-  const ready = !!Number(order.ready);
-  const when = order.ready_at ? new Date(order.ready_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  const open = order.status !== 'completed' && order.status !== 'cancelled';
+  const canPacked = canMarkReady(me) && open;
+  const canReady = canMarkDispatchReady(me) && open;
+  const both = canPacked && canReady;
+  const [saving, setSaving] = useState('');
+  const packed = !!Number(order.ready);
+  const ready = !!Number(order.dispatch_ready);
 
-  const toggle = async e => {
+  const toggle = (kind) => async e => {
     e.stopPropagation();
     if (saving) return;
-    setSaving(true);
+    setSaving(kind);
     try {
-      const { data } = await api.patch(`/orders/${order.id}/ready`, { ready: !ready, by: me });
+      const url = kind === 'packed' ? `/orders/${order.id}/ready` : `/orders/${order.id}/dispatch-ready`;
+      const { data } = await api.patch(url, { ready: kind === 'packed' ? !packed : !ready, by: me });
       onChange?.(order.id, data);
     } catch (err) {
-      alert(err.response?.data?.error || 'Could not update Packed');
-    } finally { setSaving(false); }
+      alert(err.response?.data?.error || `Could not update ${kind === 'packed' ? 'Packed' : 'Ready'}`);
+    } finally { setSaving(''); }
   };
 
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
-      {ready ? (
-        <span title={`Packed - marked by ${order.ready_by || '?'}${when ? ' · ' + when : ''}`}
+      {packed && (
+        <span title={`Packed - marked by ${order.ready_by || '?'}${order.ready_at ? ' · ' + fmt(order.ready_at) : ''}`}
           className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500 text-white whitespace-nowrap">
           ✓ Packed
         </span>
-      ) : (
-        <Pill order={order} styles={styles} />
       )}
-      {canToggle && (
-        <button onClick={toggle} disabled={saving} role="switch" aria-checked={ready}
-          title={ready ? 'Tap to mark NOT packed' : 'Tap to mark packed'}
-          className={`relative inline-flex items-center h-5 w-9 rounded-full transition-colors shrink-0 ${ready ? 'bg-emerald-500' : 'bg-gray-300'} ${saving ? 'opacity-50' : ''}`}>
-          <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform ${ready ? 'translate-x-4' : 'translate-x-0.5'}`} />
-          <span className="sr-only">Packed</span>
-        </button>
+      {ready && (
+        <span title={`Ready - marked by ${order.dispatch_ready_by || '?'}${order.dispatch_ready_at ? ' · ' + fmt(order.dispatch_ready_at) : ''}`}
+          className="px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-500 text-white whitespace-nowrap">
+          ✓ Ready
+        </span>
+      )}
+      {!packed && !ready && <Pill order={order} styles={styles} />}
+      {canPacked && (
+        <span className="inline-flex items-center gap-1">
+          {both && <span className="text-[10px] text-gray-500">Packed</span>}
+          <Switch on={packed} onColor="bg-emerald-500" saving={saving === 'packed'} onClick={toggle('packed')} label="Packed" />
+        </span>
+      )}
+      {canReady && (
+        <span className="inline-flex items-center gap-1">
+          {both && <span className="text-[10px] text-gray-500">Ready</span>}
+          <Switch on={ready} onColor="bg-orange-500" saving={saving === 'ready'} onClick={toggle('ready')} label="Ready" />
+        </span>
       )}
     </div>
   );
